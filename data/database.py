@@ -63,6 +63,33 @@ def buat_tabel():
                 dibuat_pada   TEXT
             );
         """)
+        try:
+            with _db() as k:
+                k.execute("ALTER TABLE tbl_pengguna ADD COLUMN sesi_terpakai INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+        try:
+            with _db() as k:
+                k.execute("ALTER TABLE tbl_pengguna ADD COLUMN premium_aktif INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+        with _db() as k:
+            k.execute("""
+                CREATE TABLE IF NOT EXISTS tbl_pembayaran (
+                    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                    pengguna_id   INTEGER NOT NULL,
+                    paket         TEXT NOT NULL,
+                    harga         INTEGER NOT NULL,
+                    metode        TEXT NOT NULL,
+                    status        TEXT NOT NULL,
+                    waktu         TEXT
+                );
+            """)
+        try:
+            with _db() as k:
+                k.execute("ALTER TABLE tbl_pembayaran ADD COLUMN order_id TEXT")
+        except sqlite3.OperationalError:
+            pass
 
 
 # --- threshold ---
@@ -209,3 +236,75 @@ def login_pengguna(email, password):
     if baris is None or not _cek_password(password or "", baris["password_hash"]):
         return False, "Email atau password salah.", None
     return True, "", dict(baris)
+
+# --- akses premium ---
+KUOTA_SESI_GRATIS = 5
+
+PAKET_PREMIUM = [
+    {"kode": "mingguan", "nama": "1 Minggu", "harga": 15000, "deskripsi": "Akses premium selama 7 hari"},
+    {"kode": "bulanan", "nama": "1 Bulan", "harga": 45000, "deskripsi": "Akses premium selama 30 hari, paling hemat"},
+]
+
+
+def daftar_paket():
+    return PAKET_PREMIUM
+
+
+def info_premium(pengguna_id):
+    with _db() as k:
+        b = k.execute("SELECT sesi_terpakai, premium_aktif FROM tbl_pengguna WHERE id = ?",
+                      (pengguna_id,)).fetchone()
+    if b is None:
+        return {"sesi_terpakai": 0, "premium_aktif": False, "sisa_gratis": KUOTA_SESI_GRATIS}
+    sesi = b["sesi_terpakai"]
+    premium = bool(b["premium_aktif"])
+    return {"sesi_terpakai": sesi, "premium_aktif": premium,
+            "sisa_gratis": max(0, KUOTA_SESI_GRATIS - sesi)}
+
+
+def boleh_monitoring(pengguna_id):
+    info = info_premium(pengguna_id)
+    return info["premium_aktif"] or info["sesi_terpakai"] < KUOTA_SESI_GRATIS
+
+
+def pakai_sesi(pengguna_id):
+    """Dipanggil tiap kali monitoring BERHASIL dimulai, kalau pengguna belum premium."""
+    with _db() as k:
+        k.execute("UPDATE tbl_pengguna SET sesi_terpakai = sesi_terpakai + 1 WHERE id = ?", (pengguna_id,))
+
+
+def buat_transaksi_pending(pengguna_id, kode_paket, order_id):
+    paket = next((p for p in PAKET_PREMIUM if p["kode"] == kode_paket), None)
+    if paket is None:
+        return None
+    with _db() as k:
+        k.execute(
+            "INSERT INTO tbl_pembayaran (pengguna_id, paket, harga, metode, status, waktu, order_id) "
+            "VALUES (?, ?, ?, '', 'pending', ?, ?)",
+            (pengguna_id, paket["nama"], paket["harga"], time.strftime("%Y-%m-%d %H:%M:%S"), order_id),
+        )
+    return paket
+
+
+def ambil_transaksi(order_id):
+    with _db() as k:
+        b = k.execute("SELECT * FROM tbl_pembayaran WHERE order_id = ?", (order_id,)).fetchone()
+    return dict(b) if b else None
+
+
+def tandai_pembayaran(order_id, status, metode=""):
+    with _db() as k:
+        k.execute("UPDATE tbl_pembayaran SET status = ?, metode = ? WHERE order_id = ?",
+                  (status, metode, order_id))
+        if status == "berhasil":
+            trx = k.execute("SELECT pengguna_id FROM tbl_pembayaran WHERE order_id = ?",
+                            (order_id,)).fetchone()
+            if trx:
+                k.execute("UPDATE tbl_pengguna SET premium_aktif = 1 WHERE id = ?", (trx["pengguna_id"],))
+
+
+def ambil_pembayaran(pengguna_id, batas=20):
+    with _db() as k:
+        return [dict(b) for b in k.execute(
+            "SELECT * FROM tbl_pembayaran WHERE pengguna_id = ? AND status = 'berhasil' "
+            "ORDER BY id DESC LIMIT ?", (pengguna_id, batas))]

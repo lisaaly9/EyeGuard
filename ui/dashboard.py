@@ -10,6 +10,7 @@ from data import database
 from ui.panel_login import PanelLogin
 from ui.halaman_pengaturan import HalamanPengaturan
 from ui.halaman_riwayat import HalamanRiwayat
+from ui.halaman_premium import HalamanPremium
 from ui.popup import PopupPeringatan
 from ui.tema import (AMBER, BIRU, BIRU_MUDA, GARIS, HIJAU, KET_FATIGUE, LATAR, MERAH, NAMA_FATIGUE, PESAN_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, tombol_biru, tombol_garis)
 from ui.tray import Tray
@@ -231,17 +232,13 @@ class Dashboard(ctk.CTk):
         self._buat_beranda()
         self.halaman["Riwayat"] = HalamanRiwayat(self.isi)
         self.halaman["Pengaturan"] = HalamanPengaturan(self.isi, self.monitor)
-        f = ctk.CTkFrame(self.isi, fg_color="transparent")
-        ctk.CTkLabel(f, text="Premium", font=self.f_judul, text_color=TEKS).pack(pady=(90, 8))
-        ctk.CTkLabel(f, text="Halaman ini dikerjakan di tahap berikutnya.",
-                     font=self.f_kecil, text_color=TEKS_PUDAR).pack()
-        self.halaman["Premium"] = f
+        self.halaman["Premium"] = HalamanPremium(self.isi, self)
 
     def buka_halaman(self, nama):
         for f in self.halaman.values():
             f.pack_forget()
         self.halaman[nama].pack(fill="both", expand=True)
-        if nama in ("Riwayat", "Pengaturan"):
+        if nama in ("Riwayat", "Pengaturan", "Premium"):
             self.halaman[nama].segarkan()   # muat ulang data dari database
         elif nama == "Beranda":
             self.segarkan_beranda()
@@ -266,9 +263,27 @@ class Dashboard(ctk.CTk):
 
     def _login_berhasil(self, pengguna, lanjut):
         self.pengguna = pengguna
-        self._perbarui_navbar_akun()
+        self._segarkan_status_premium()
         if lanjut is not None:
             lanjut()
+
+    def _segarkan_status_premium(self):
+        if self.pengguna is not None:
+            info = database.info_premium(self.pengguna["id"])
+            self.pengguna.update(info)
+        self._perbarui_navbar_akun()
+
+    def _perbarui_navbar_akun(self):
+        if self.pengguna is None:
+            self.lbl_akun.configure(text="")
+            self.btn_akun.configure(text="Masuk", text_color=BIRU)
+        else:
+            if self.pengguna.get("premium_aktif"):
+                status = "Premium"
+            else:
+                status = f"{self.pengguna.get('sisa_gratis', database.KUOTA_SESI_GRATIS)}/{database.KUOTA_SESI_GRATIS} gratis"
+            self.lbl_akun.configure(text=f"Halo, {self.pengguna['nama'].split()[0]}  ·  {status}")
+            self.btn_akun.configure(text="Keluar", text_color=MERAH)
 
     def _logout(self):
         self.pengguna = None
@@ -293,8 +308,16 @@ class Dashboard(ctk.CTk):
         self._butuh_login(self._mulai_monitoring_sekarang)
 
     def _mulai_monitoring_sekarang(self):
+        if not database.boleh_monitoring(self.pengguna["id"]):
+            self._tampil_pesan("Kuota 5 sesi gratis habis. Beli premium untuk melanjutkan.", MERAH)
+            self.buka_halaman("Premium")
+            return
         if not self.monitor.mulai():
             self._tampil_pesan("Gagal memulai monitoring. Pastikan webcam tersedia.")
+            return
+        if not self.pengguna.get("premium_aktif"):
+            database.pakai_sesi(self.pengguna["id"])
+            self._segarkan_status_premium()
 
     def _kalibrasi(self):
         self._butuh_login(self._kalibrasi_sekarang)
