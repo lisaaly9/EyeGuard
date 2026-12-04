@@ -8,6 +8,15 @@ from data import database
 from ui.tema import (AMBER, BIRU, BIRU_MUDA, GARIS, HIJAU, MERAH, TEKS, TEKS_PUDAR,
                      buat_font, buat_kartu, format_waktu, tombol_biru, tombol_garis)
 
+FITUR_PREMIUM = [
+    ("Monitoring tanpa batas sesi", "Bebas memantau kapan saja tanpa batasan 5 sesi gratis."),
+    ("Analisis AI Riwayat & Skor Kebiasaan Layar", "Dapatkan skor 0-100, analisis pola mata, dan rekomendasi personal berbasis AI."),
+    ("Ekspor Laporan Riwayat (CSV / Excel)", "Unduh seluruh catatan sesi monitoring dalam format CSV untuk arsip atau laporan."),
+    ("Jarak layar & kunci layar otomatis", "Peringatan popup merah dan kunci layar Windows otomatis saat terlalu dekat."),
+    ("Pengaturan threshold fleksibel", "Sesuaikan sendiri batas EAR, rasio jarak, durasi kunci, dan batas kedipan."),
+    ("Berjalan di latar belakang (System Tray)", "Tetap melindungi mata meski jendela utama disembunyikan."),
+]
+
 
 class HalamanPremium(ctk.CTkScrollableFrame):
     def __init__(self, master, dash):
@@ -31,8 +40,27 @@ class HalamanPremium(ctk.CTkScrollableFrame):
                          font=self.f_kecil, text_color=AMBER).pack(anchor="w", padx=24, pady=(0, 10))
 
         self.kartu_status = self._kartu()
+        self.kartu_fitur = self._kartu()
+        self._isi_fitur()
         self.kartu_paket = self._kartu()
         self.kartu_riwayat = self._kartu()
+
+    def _isi_fitur(self):
+        k = self.kartu_fitur
+        ctk.CTkLabel(k, text="Keuntungan Akses Premium", font=self.f_tebal, text_color=TEKS
+                     ).pack(anchor="w", padx=18, pady=(14, 8))
+        for judul, ket in FITUR_PREMIUM:
+            baris = ctk.CTkFrame(k, fg_color="transparent")
+            baris.pack(fill="x", padx=18, pady=3)
+            ctk.CTkLabel(baris, text="•", font=self.f_tebal, text_color=BIRU, width=18
+                         ).pack(side="left", anchor="n")
+            teks = ctk.CTkFrame(baris, fg_color="transparent")
+            teks.pack(side="left", fill="x", expand=True)
+            ctk.CTkLabel(teks, text=judul, font=self.f_tebal, text_color=TEKS
+                         ).pack(anchor="w")
+            ctk.CTkLabel(teks, text=ket, font=self.f_kecil, text_color=TEKS_PUDAR,
+                         wraplength=680, justify="left").pack(anchor="w")
+        ctk.CTkLabel(k, text="", font=self.f_kecil).pack(pady=4)
 
     def segarkan(self):
         for k in (self.kartu_status, self.kartu_paket, self.kartu_riwayat):
@@ -42,7 +70,8 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         if self.dash.pengguna is None:
             ctk.CTkLabel(self.kartu_status, text="Masuk dulu untuk melihat status akses premium.",
                          font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=14)
-            tombol_biru(self.kartu_status, "Masuk", lambda: self.dash.panel_login.tampilkan()
+            tombol_biru(self.kartu_status, "Masuk",
+                        lambda: self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan)
                        ).pack(anchor="w", padx=18, pady=(0, 14))
             self.kartu_paket.pack_forget()
             self.kartu_riwayat.pack_forget()
@@ -66,7 +95,10 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         if info["premium_aktif"]:
             ctk.CTkLabel(k, text="Premium aktif", font=self.f_besar, text_color=HIJAU
                          ).pack(anchor="w", padx=18)
-            ctk.CTkLabel(k, text="Monitoring tidak dibatasi kuota sesi.", font=self.f_kecil,
+            ket = "Monitoring tidak dibatasi kuota sesi."
+            if info.get("premium_sampai"):
+                ket += f" Berlaku sampai {format_waktu(info['premium_sampai'])}."
+            ctk.CTkLabel(k, text=ket, font=self.f_kecil,
                          text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 14))
         else:
             warna = MERAH if info["sisa_gratis"] == 0 else TEKS

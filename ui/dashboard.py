@@ -1,6 +1,8 @@
 import queue
+import threading
 import time
 import tkinter as tk
+from tkinter import messagebox
 from collections import deque
 import customtkinter as ctk
 import cv2
@@ -39,6 +41,7 @@ class Dashboard(ctk.CTk):
         self._pesan_sampai = 0.0
         self._progres_terakhir = None
         self._kamera_hidup = False
+        self._sedang_mulai = False
         self._job = None
         self.tombol_nav = {}
         self.halaman = {}
@@ -126,7 +129,13 @@ class Dashboard(ctk.CTk):
         return nilai
 
     def segarkan_beranda(self):
-        r = database.ringkasan_total()
+        if self.pengguna is None:
+            self.rb_sesi.configure(text="0")
+            self.rb_waktu.configure(text="0 mnt")
+            self.rb_kedip.configure(text="0/mnt")
+            self.rb_dekat.configure(text="0")
+            return
+        r = database.ringkasan_total(self.pengguna["id"])
         self.rb_sesi.configure(text=str(r["jumlah_sesi"]))
         self.rb_waktu.configure(text=f"{int(r['total_durasi'] // 60)} mnt")
         self.rb_kedip.configure(text=f"{r['rata_kedip']:.0f}/mnt")
@@ -230,7 +239,7 @@ class Dashboard(ctk.CTk):
 
     def _buat_halaman_lain(self):
         self._buat_beranda()
-        self.halaman["Riwayat"] = HalamanRiwayat(self.isi)
+        self.halaman["Riwayat"] = HalamanRiwayat(self.isi, self)
         self.halaman["Pengaturan"] = HalamanPengaturan(self.isi, self.monitor)
         self.halaman["Premium"] = HalamanPremium(self.isi, self)
 
@@ -264,6 +273,8 @@ class Dashboard(ctk.CTk):
     def _login_berhasil(self, pengguna, lanjut):
         self.pengguna = pengguna
         self._segarkan_status_premium()
+        self.segarkan_beranda()
+        self.halaman["Riwayat"].segarkan()
         if lanjut is not None:
             lanjut()
 
@@ -286,20 +297,23 @@ class Dashboard(ctk.CTk):
             self.btn_akun.configure(text="Keluar", text_color=MERAH)
 
     def _logout(self):
+        if not messagebox.askyesno("Konfirmasi Keluar", "Apakah kamu yakin ingin keluar dari akun ini?"):
+            return
+        if self.monitor.ambil_data()["berjalan"]:
+            self.monitor.berhenti()
+            self.riwayat_kedip.clear()
+            self._gambar_grafik()
         self.pengguna = None
         self._perbarui_navbar_akun()
+        self.halaman["Premium"].segarkan()
+        self.halaman["Riwayat"].segarkan()
+        self.segarkan_beranda()
         self._tampil_pesan("Kamu sudah keluar.", TEKS_PUDAR)
-
-    def _perbarui_navbar_akun(self):
-        if self.pengguna is None:
-            self.lbl_akun.configure(text="")
-            self.btn_akun.configure(text="Masuk", text_color=BIRU)
-        else:
-            self.lbl_akun.configure(text=f"Halo, {self.pengguna['nama'].split()[0]}")
-            self.btn_akun.configure(text="Keluar", text_color=MERAH)
 
     # aksi tombol
     def _toggle_monitoring(self):
+        if self._sedang_mulai:
+            return
         if self.monitor.ambil_data()["berjalan"]:
             self.monitor.berhenti()
             self.riwayat_kedip.clear()
@@ -308,15 +322,32 @@ class Dashboard(ctk.CTk):
         self._butuh_login(self._mulai_monitoring_sekarang)
 
     def _mulai_monitoring_sekarang(self):
-        if not database.boleh_monitoring(self.pengguna["id"]):
+        if self._sedang_mulai or self.pengguna is None:
+            return
+        uid = self.pengguna["id"]
+        if not database.boleh_monitoring(uid):
             self._tampil_pesan("Kuota 5 sesi gratis habis. Beli premium untuk melanjutkan.", MERAH)
             self.buka_halaman("Premium")
             return
-        if not self.monitor.mulai():
-            self._tampil_pesan("Gagal memulai monitoring. Pastikan webcam tersedia.")
+        self._sedang_mulai = True
+        self.btn_toggle.configure(state="disabled", text="Menghubungkan...")
+        self._tampil_pesan("Menghubungkan ke kamera...", BIRU)
+
+        def _buka_kamera():
+            ok = self.monitor.mulai(pengguna_id=uid)
+            self.after(0, lambda: self._selesai_mulai(ok, uid))
+
+        threading.Thread(target=_buka_kamera, daemon=True).start()
+
+    def _selesai_mulai(self, ok, uid):
+        self._sedang_mulai = False
+        self.btn_toggle.configure(state="normal")
+        if not ok:
+            self.btn_toggle.configure(text="Mulai monitoring")
+            self._tampil_pesan("Gagal memulai monitoring. Pastikan webcam tersedia dan tidak dipakai aplikasi lain.")
             return
-        if not self.pengguna.get("premium_aktif"):
-            database.pakai_sesi(self.pengguna["id"])
+        if self.pengguna is not None and self.pengguna["id"] == uid and not self.pengguna.get("premium_aktif"):
+            database.pakai_sesi(uid)
             self._segarkan_status_premium()
 
     def _kalibrasi(self):
@@ -417,9 +448,10 @@ class Dashboard(ctk.CTk):
                 self._set(self.lbl_status, f"●  Monitoring aktif · berjalan {menit:02d}:{detik:02d}", HIJAU)
             else:
                 self._set(self.lbl_status, "●  Monitoring belum berjalan", TEKS_PUDAR)
-        teks_tombol = "Hentikan monitoring" if jalan else "Mulai monitoring"
-        if self.btn_toggle.cget("text") != teks_tombol:
-            self.btn_toggle.configure(text=teks_tombol)
+        if not self._sedang_mulai:
+            teks_tombol = "Hentikan monitoring" if jalan else "Mulai monitoring"
+            if self.btn_toggle.cget("text") != teks_tombol:
+                self.btn_toggle.configure(text=teks_tombol)
 
         # Kartu mata
         if ada:

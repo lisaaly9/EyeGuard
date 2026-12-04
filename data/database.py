@@ -5,9 +5,11 @@ import re
 import sqlite3
 import time
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 import config
 
 PATH_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "eyeguard.db")
+PATH_SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
 
 BATAS = {
     "AMBANG_EAR": (0.10, 0.35, "Ambang EAR"),
@@ -32,64 +34,21 @@ def _db():
 
 
 def buat_tabel():
+    with open(PATH_SCHEMA, "r", encoding="utf-8") as f:
+        skema = f.read()
     with _db() as k:
-        k.executescript("""
-            CREATE TABLE IF NOT EXISTS tbl_threshold (
-                nama  TEXT PRIMARY KEY,
-                nilai REAL NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS tbl_monitoring (
-                id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-                waktu_mulai        TEXT,
-                waktu_selesai      TEXT,
-                durasi_detik       INTEGER,
-                total_kedip        INTEGER,
-                kedip_per_menit    REAL,
-                kali_terlalu_dekat INTEGER,
-                kali_dikunci       INTEGER,
-                status_fatigue     TEXT
-            );
-            CREATE TABLE IF NOT EXISTS tbl_peringatan (
-                id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                id_monitoring INTEGER REFERENCES tbl_monitoring(id),
-                waktu         TEXT,
-                pesan         TEXT
-            );
-            CREATE TABLE IF NOT EXISTS tbl_pengguna (
-                id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                nama          TEXT NOT NULL,
-                email         TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                dibuat_pada   TEXT
-            );
-        """)
-        try:
-            with _db() as k:
-                k.execute("ALTER TABLE tbl_pengguna ADD COLUMN sesi_terpakai INTEGER NOT NULL DEFAULT 0")
-        except sqlite3.OperationalError:
-            pass
-        try:
-            with _db() as k:
-                k.execute("ALTER TABLE tbl_pengguna ADD COLUMN premium_aktif INTEGER NOT NULL DEFAULT 0")
-        except sqlite3.OperationalError:
-            pass
-        with _db() as k:
-            k.execute("""
-                CREATE TABLE IF NOT EXISTS tbl_pembayaran (
-                    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                    pengguna_id   INTEGER NOT NULL,
-                    paket         TEXT NOT NULL,
-                    harga         INTEGER NOT NULL,
-                    metode        TEXT NOT NULL,
-                    status        TEXT NOT NULL,
-                    waktu         TEXT
-                );
-            """)
-        try:
-            with _db() as k:
-                k.execute("ALTER TABLE tbl_pembayaran ADD COLUMN order_id TEXT")
-        except sqlite3.OperationalError:
-            pass
+        k.executescript(skema)
+        for sql in (
+            "ALTER TABLE tbl_pengguna ADD COLUMN sesi_terpakai INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE tbl_pengguna ADD COLUMN premium_aktif INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE tbl_pengguna ADD COLUMN premium_sampai TEXT",
+            "ALTER TABLE tbl_monitoring ADD COLUMN pengguna_id INTEGER",
+            "ALTER TABLE tbl_pembayaran ADD COLUMN order_id TEXT",
+        ):
+            try:
+                k.execute(sql)
+            except sqlite3.OperationalError:
+                pass
 
 
 # --- threshold ---
@@ -140,14 +99,14 @@ def reset_threshold():
         setattr(config, nama, v)
 
 
-def simpan_sesi(ringkasan, peringatan):
+def simpan_sesi(ringkasan, peringatan, pengguna_id=None):
     with _db() as k:
         cur = k.execute(
             """INSERT INTO tbl_monitoring
-               (waktu_mulai, waktu_selesai, durasi_detik, total_kedip, kedip_per_menit,
+               (pengguna_id, waktu_mulai, waktu_selesai, durasi_detik, total_kedip, kedip_per_menit,
                 kali_terlalu_dekat, kali_dikunci, status_fatigue)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (ringkasan["waktu_mulai"], time.strftime("%Y-%m-%d %H:%M:%S"),
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (pengguna_id, ringkasan["waktu_mulai"], time.strftime("%Y-%m-%d %H:%M:%S"),
              ringkasan["durasi_detik"], ringkasan["total_kedip"], ringkasan["kedip_per_menit"],
              ringkasan["kali_terlalu_dekat"], ringkasan["kali_dikunci"],
              ringkasan["status_fatigue"]),
@@ -160,8 +119,12 @@ def simpan_sesi(ringkasan, peringatan):
     return id_sesi
 
 
-def ambil_riwayat(batas=50):
+def ambil_riwayat(batas=50, pengguna_id=None):
     with _db() as k:
+        if pengguna_id is not None:
+            return [dict(b) for b in k.execute(
+                "SELECT * FROM tbl_monitoring WHERE pengguna_id = ? ORDER BY id DESC LIMIT ?",
+                (pengguna_id, batas))]
         return [dict(b) for b in k.execute(
             "SELECT * FROM tbl_monitoring ORDER BY id DESC LIMIT ?", (batas,))]
 
@@ -173,15 +136,25 @@ def ambil_peringatan(id_sesi):
             (id_sesi,))]
 
 
-def ringkasan_total():
+def ringkasan_total(pengguna_id=None):
     with _db() as k:
-        b = k.execute(
-            """SELECT COUNT(*) AS jumlah_sesi,
-                      COALESCE(SUM(durasi_detik), 0) AS total_durasi,
-                      COALESCE(AVG(kedip_per_menit), 0) AS rata_kedip,
-                      COALESCE(SUM(kali_terlalu_dekat), 0) AS total_dekat
-               FROM tbl_monitoring"""
-        ).fetchone()
+        if pengguna_id is not None:
+            b = k.execute(
+                """SELECT COUNT(*) AS jumlah_sesi,
+                          COALESCE(SUM(durasi_detik), 0) AS total_durasi,
+                          COALESCE(AVG(kedip_per_menit), 0) AS rata_kedip,
+                          COALESCE(SUM(kali_terlalu_dekat), 0) AS total_dekat
+                   FROM tbl_monitoring WHERE pengguna_id = ?""",
+                (pengguna_id,),
+            ).fetchone()
+        else:
+            b = k.execute(
+                """SELECT COUNT(*) AS jumlah_sesi,
+                          COALESCE(SUM(durasi_detik), 0) AS total_durasi,
+                          COALESCE(AVG(kedip_per_menit), 0) AS rata_kedip,
+                          COALESCE(SUM(kali_terlalu_dekat), 0) AS total_dekat
+                   FROM tbl_monitoring"""
+            ).fetchone()
     return dict(b)
 
 
@@ -241,8 +214,10 @@ def login_pengguna(email, password):
 KUOTA_SESI_GRATIS = 5
 
 PAKET_PREMIUM = [
-    {"kode": "mingguan", "nama": "1 Minggu", "harga": 15000, "deskripsi": "Akses premium selama 7 hari"},
-    {"kode": "bulanan", "nama": "1 Bulan", "harga": 45000, "deskripsi": "Akses premium selama 30 hari, paling hemat"},
+    {"kode": "mingguan", "nama": "1 Minggu", "harga": 15000, "durasi_hari": 7,
+     "deskripsi": "Akses premium selama 7 hari"},
+    {"kode": "bulanan", "nama": "1 Bulan", "harga": 45000, "durasi_hari": 30,
+     "deskripsi": "Akses premium selama 30 hari, paling hemat"},
 ]
 
 
@@ -252,14 +227,25 @@ def daftar_paket():
 
 def info_premium(pengguna_id):
     with _db() as k:
-        b = k.execute("SELECT sesi_terpakai, premium_aktif FROM tbl_pengguna WHERE id = ?",
-                      (pengguna_id,)).fetchone()
-    if b is None:
-        return {"sesi_terpakai": 0, "premium_aktif": False, "sisa_gratis": KUOTA_SESI_GRATIS}
-    sesi = b["sesi_terpakai"]
-    premium = bool(b["premium_aktif"])
+        b = k.execute(
+            "SELECT sesi_terpakai, premium_aktif, premium_sampai FROM tbl_pengguna WHERE id = ?",
+            (pengguna_id,),
+        ).fetchone()
+        if b is None:
+            return {"sesi_terpakai": 0, "premium_aktif": False,
+                    "sisa_gratis": KUOTA_SESI_GRATIS, "premium_sampai": None}
+        sesi = b["sesi_terpakai"]
+        premium = bool(b["premium_aktif"])
+        sampai = b["premium_sampai"]
+        if premium and sampai:
+            try:
+                if datetime.now() > datetime.strptime(sampai, "%Y-%m-%d %H:%M:%S"):
+                    premium = False
+                    k.execute("UPDATE tbl_pengguna SET premium_aktif = 0 WHERE id = ?", (pengguna_id,))
+            except ValueError:
+                pass
     return {"sesi_terpakai": sesi, "premium_aktif": premium,
-            "sisa_gratis": max(0, KUOTA_SESI_GRATIS - sesi)}
+            "sisa_gratis": max(0, KUOTA_SESI_GRATIS - sesi), "premium_sampai": sampai}
 
 
 def boleh_monitoring(pengguna_id):
@@ -297,10 +283,16 @@ def tandai_pembayaran(order_id, status, metode=""):
         k.execute("UPDATE tbl_pembayaran SET status = ?, metode = ? WHERE order_id = ?",
                   (status, metode, order_id))
         if status == "berhasil":
-            trx = k.execute("SELECT pengguna_id FROM tbl_pembayaran WHERE order_id = ?",
+            trx = k.execute("SELECT pengguna_id, paket FROM tbl_pembayaran WHERE order_id = ?",
                             (order_id,)).fetchone()
             if trx:
-                k.execute("UPDATE tbl_pengguna SET premium_aktif = 1 WHERE id = ?", (trx["pengguna_id"],))
+                paket = next((p for p in PAKET_PREMIUM if p["nama"] == trx["paket"]), None)
+                durasi_hari = paket["durasi_hari"] if paket else 30
+                sampai = (datetime.now() + timedelta(days=durasi_hari)).strftime("%Y-%m-%d %H:%M:%S")
+                k.execute(
+                    "UPDATE tbl_pengguna SET premium_aktif = 1, premium_sampai = ? WHERE id = ?",
+                    (sampai, trx["pengguna_id"]),
+                )
 
 
 def ambil_pembayaran(pengguna_id, batas=20):

@@ -34,18 +34,24 @@ class Monitor:
 
         self._dekat_lalu = False
         self._fatigue_lalu = ""
+        self.pengguna_id = None
         self.waktu_mulai = time.time()
         self.waktu_mulai_teks = ""
         self.jumlah_terlalu_dekat = 0
         self.jumlah_dikunci = 0
 
-    def mulai(self):
+    def mulai(self, pengguna_id=None):
         if self._jalan:
             return True
         if not self.kamera.buka():
             self._catat("Kamera tidak bisa dibuka")
             return False
+        if self.kamera.ambil_frame() is None:
+            self.kamera.tutup()
+            self._catat("Kamera sedang dipakai aplikasi lain atau tidak mengirim gambar")
+            return False
 
+        self.pengguna_id = pengguna_id
         self.analisis = EyeAnalyzer()
         self.fatigue = FatigueDetector()
         self.kunci.reset()
@@ -126,7 +132,7 @@ class Monitor:
                 "kali_terlalu_dekat": self.jumlah_terlalu_dekat,
                 "kali_dikunci": self.jumlah_dikunci,
                 "status_fatigue": self.fatigue.status,
-            }, peringatan)
+            }, peringatan, pengguna_id=self.pengguna_id)
         except Exception as e:
             print("Gagal menyimpan riwayat:", e)
 

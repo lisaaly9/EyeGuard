@@ -1,15 +1,20 @@
+import csv
+import threading
 import tkinter as tk
+from tkinter import filedialog
 import customtkinter as ctk
 import config
+from core import ai_analyzer
 from data import database
-from ui.tema import (BIRU, BIRU_MUDA, GARIS, MERAH, NAMA_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, format_durasi, format_waktu)
+from ui.tema import (BIRU, BIRU_MUDA, GARIS, MERAH, NAMA_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, format_durasi, format_waktu, tombol_biru, tombol_garis)
 
 LEBAR_GRAFIK, TINGGI_GRAFIK = 640, 180
 KOLOM = [("Waktu mulai", 3), ("Durasi", 2), ("Kedip/menit", 2), ("Terlalu dekat", 2), ("Fatigue", 2), ("", 1)]
 
 class HalamanRiwayat(ctk.CTkScrollableFrame):
-    def __init__(self, master):
+    def __init__(self, master, dash=None):
         super().__init__(master, fg_color="transparent")
+        self.dash = dash
         self.f_judul, self.f_besar, self.f_fatigue, self.f_tebal, self.f_kecil = buat_font()
         self.stat = {}
         self._buat()
@@ -30,6 +35,23 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
             nilai = ctk.CTkLabel(k, text="-", font=self.f_besar, text_color=TEKS)
             nilai.pack(anchor="w", padx=18, pady=(0, 14))
             self.stat[kunci] = nilai
+
+        # analisis AI & ekspor (fitur premium)
+        ai = buat_kartu(self)
+        ai.pack(fill="x", padx=24, pady=8)
+        atas_ai = ctk.CTkFrame(ai, fg_color="transparent")
+        atas_ai.pack(fill="x", padx=18, pady=(14, 6))
+        ctk.CTkLabel(atas_ai, text="Analisis AI Kebiasaan Mata  ·  Premium",
+                     font=self.f_tebal, text_color=TEKS).pack(side="left")
+        tombol_garis(atas_ai, "Ekspor CSV", self._ekspor_csv).pack(side="right")
+        self.btn_ai = tombol_biru(atas_ai, "Analisis dengan AI", self._jalankan_ai)
+        self.btn_ai.pack(side="right", padx=(0, 8))
+        self.lbl_ai = ctk.CTkLabel(
+            ai,
+            text="Tekan 'Analisis dengan AI' untuk mendapatkan skor kebiasaan layar dan rekomendasi personal.",
+            font=self.f_kecil, text_color=TEKS_PUDAR, justify="left", anchor="w", wraplength=760,
+        )
+        self.lbl_ai.pack(anchor="w", padx=18, pady=(0, 14))
 
         # grafik
         g = buat_kartu(self)
@@ -58,9 +80,36 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
 
     # aksi
     def segarkan(self):
+        if self.dash is not None and self.dash.pengguna is None:
+            for lbl in self.stat.values():
+                lbl.configure(text="-")
+            self.canvas.delete("all")
+            self.canvas.create_text(
+                LEBAR_GRAFIK / 2, TINGGI_GRAFIK / 2,
+                text="Masuk dulu untuk melihat riwayat monitoring milikmu",
+                fill=TEKS_PUDAR, font=("Segoe UI", 11),
+            )
+            for w in self.tabel.winfo_children():
+                w.destroy()
+            ctk.CTkLabel(
+                self.tabel, text="Masuk dulu untuk melihat riwayat monitoring milikmu.",
+                font=self.f_kecil, text_color=TEKS_PUDAR,
+            ).pack(anchor="w", pady=(6, 8))
+            tombol_biru(
+                self.tabel, "Masuk",
+                lambda: self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan),
+            ).pack(anchor="w", pady=(0, 6))
+            self._tampil_detail(None)
+            self.lbl_ai.configure(
+                text="Masuk dulu untuk menggunakan Analisis AI dan Ekspor CSV.",
+                text_color=TEKS_PUDAR,
+            )
+            return
+
+        uid = self.dash.pengguna["id"] if self.dash is not None else None
         try:
-            total = database.ringkasan_total()
-            riwayat = database.ambil_riwayat(20)
+            total = database.ringkasan_total(uid)
+            riwayat = database.ambil_riwayat(20, pengguna_id=uid)
         except Exception:
             self._tampil_error()
             return
@@ -72,6 +121,72 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         self._gambar_grafik(riwayat[:10][::-1])   # urut dari yang paling lama
         self._isi_tabel(riwayat)
         self._tampil_detail(None)
+        self.lbl_ai.configure(
+            text="Tekan 'Analisis dengan AI' untuk mendapatkan skor kebiasaan layar dan rekomendasi personal.",
+            text_color=TEKS_PUDAR,
+        )
+
+    def _cek_premium(self):
+        if self.dash is None or self.dash.pengguna is None:
+            if self.dash is not None:
+                self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan)
+            return False
+        info = database.info_premium(self.dash.pengguna["id"])
+        if not info["premium_aktif"]:
+            self.lbl_ai.configure(
+                text="Fitur Analisis AI & Ekspor CSV khusus pengguna Premium. Buka halaman Premium untuk mengaktifkan.",
+                text_color=MERAH,
+            )
+            self.dash.buka_halaman("Premium")
+            return False
+        return True
+
+    def _jalankan_ai(self):
+        if not self._cek_premium():
+            return
+        uid = self.dash.pengguna["id"]
+        self.btn_ai.configure(state="disabled", text="Menganalisis...")
+        self.lbl_ai.configure(text="Sedang menganalisis riwayat monitoringmu...", text_color=BIRU)
+
+        def _proses():
+            total = database.ringkasan_total(uid)
+            riwayat = database.ambil_riwayat(20, pengguna_id=uid)
+            sumber, hasil = ai_analyzer.analisis_riwayat(total, riwayat)
+            self.after(0, lambda: self._tampil_hasil_ai(sumber, hasil))
+
+        threading.Thread(target=_proses, daemon=True).start()
+
+    def _tampil_hasil_ai(self, sumber, hasil):
+        self.btn_ai.configure(state="normal", text="Analisis dengan AI")
+        self.lbl_ai.configure(text=f"[{sumber}]\n{hasil}", text_color=TEKS)
+
+    def _ekspor_csv(self):
+        if not self._cek_premium():
+            return
+        uid = self.dash.pengguna["id"]
+        riwayat = database.ambil_riwayat(200, pengguna_id=uid)
+        if not riwayat:
+            self.lbl_ai.configure(text="Belum ada data riwayat untuk diekspor.", text_color=MERAH)
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=[("File CSV (Excel)", "*.csv")],
+            initialfile="riwayat_eyeguard.csv",
+            title="Simpan Laporan Riwayat EyeGuard",
+        )
+        if not path:
+            return
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["Waktu Mulai", "Waktu Selesai", "Durasi (detik)", "Total Kedip",
+                             "Kedip/Menit", "Kali Terlalu Dekat", "Kali Dikunci", "Status Fatigue"])
+            for s in riwayat:
+                writer.writerow([
+                    s["waktu_mulai"], s["waktu_selesai"], s["durasi_detik"], s["total_kedip"],
+                    f"{s['kedip_per_menit']:.1f}", s["kali_terlalu_dekat"], s["kali_dikunci"],
+                    s["status_fatigue"],
+                ])
+        self.lbl_ai.configure(text=f"Laporan berhasil diekspor ke: {path}", text_color=BIRU)
 
     def _tampil_error(self):
         for lbl in self.stat.values():
