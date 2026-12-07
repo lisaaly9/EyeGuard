@@ -1,4 +1,5 @@
 """Halaman Premium: status akses, kuota sesi gratis, beli paket, pembayaran via Midtrans."""
+import threading
 import uuid
 
 import customtkinter as ctk
@@ -8,13 +9,19 @@ from data import database
 from ui.tema import (AMBER, BIRU, BIRU_MUDA, GARIS, HIJAU, MERAH, TEKS, TEKS_PUDAR,
                      buat_font, buat_kartu, format_waktu, tombol_biru, tombol_garis)
 
+FITUR_GRATIS = [
+    "Maksimal 5 sesi monitoring",
+    "Deteksi mata, kedip, dan fatigue",
+    "Estimasi jarak dan kunci layar otomatis",
+    "Kalibrasi jarak tersimpan per akun",
+]
+
 FITUR_PREMIUM = [
-    ("Monitoring tanpa batas sesi", "Bebas memantau kapan saja tanpa batasan 5 sesi gratis."),
-    ("Analisis AI Riwayat & Skor Kebiasaan Layar", "Dapatkan skor 0-100, analisis pola mata, dan rekomendasi personal berbasis AI."),
-    ("Ekspor Laporan Riwayat (CSV / Excel)", "Unduh seluruh catatan sesi monitoring dalam format CSV untuk arsip atau laporan."),
-    ("Jarak layar & kunci layar otomatis", "Peringatan popup merah dan kunci layar Windows otomatis saat terlalu dekat."),
-    ("Pengaturan threshold fleksibel", "Sesuaikan sendiri batas EAR, rasio jarak, durasi kunci, dan batas kedipan."),
-    ("Berjalan di latar belakang (System Tray)", "Tetap melindungi mata meski jendela utama disembunyikan."),
+    "Monitoring tanpa batas sesi",
+    "Analisis AI Riwayat & Skor Kebiasaan Layar",
+    "Ekspor Laporan Riwayat (CSV / Excel)",
+    "Estimasi jarak dan kunci layar otomatis",
+    "Pengaturan threshold fleksibel",
 ]
 
 
@@ -40,30 +47,12 @@ class HalamanPremium(ctk.CTkScrollableFrame):
                          font=self.f_kecil, text_color=AMBER).pack(anchor="w", padx=24, pady=(0, 10))
 
         self.kartu_status = self._kartu()
-        self.kartu_fitur = self._kartu()
-        self._isi_fitur()
-        self.kartu_paket = self._kartu()
+        self.wadah_paket = ctk.CTkFrame(self, fg_color="transparent")
+        self.wadah_paket.pack(fill="x", padx=18, pady=8)
         self.kartu_riwayat = self._kartu()
 
-    def _isi_fitur(self):
-        k = self.kartu_fitur
-        ctk.CTkLabel(k, text="Keuntungan Akses Premium", font=self.f_tebal, text_color=TEKS
-                     ).pack(anchor="w", padx=18, pady=(14, 8))
-        for judul, ket in FITUR_PREMIUM:
-            baris = ctk.CTkFrame(k, fg_color="transparent")
-            baris.pack(fill="x", padx=18, pady=3)
-            ctk.CTkLabel(baris, text="•", font=self.f_tebal, text_color=BIRU, width=18
-                         ).pack(side="left", anchor="n")
-            teks = ctk.CTkFrame(baris, fg_color="transparent")
-            teks.pack(side="left", fill="x", expand=True)
-            ctk.CTkLabel(teks, text=judul, font=self.f_tebal, text_color=TEKS
-                         ).pack(anchor="w")
-            ctk.CTkLabel(teks, text=ket, font=self.f_kecil, text_color=TEKS_PUDAR,
-                         wraplength=680, justify="left").pack(anchor="w")
-        ctk.CTkLabel(k, text="", font=self.f_kecil).pack(pady=4)
-
     def segarkan(self):
-        for k in (self.kartu_status, self.kartu_paket, self.kartu_riwayat):
+        for k in (self.kartu_status, self.wadah_paket, self.kartu_riwayat):
             for w in k.winfo_children():
                 w.destroy()
 
@@ -73,19 +62,14 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             tombol_biru(self.kartu_status, "Masuk",
                         lambda: self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan)
                        ).pack(anchor="w", padx=18, pady=(0, 14))
-            self.kartu_paket.pack_forget()
+            self._isi_paket(premium_aktif=False, sudah_login=False)
             self.kartu_riwayat.pack_forget()
             return
-        self.kartu_paket.pack(fill="x", padx=24, pady=8)
-        self.kartu_riwayat.pack(fill="x", padx=24, pady=8)
 
+        self.kartu_riwayat.pack(fill="x", padx=24, pady=8)
         info = database.info_premium(self.dash.pengguna["id"])
         self._isi_status(info)
-        if info["premium_aktif"]:
-            ctk.CTkLabel(self.kartu_paket, text="Kamu sudah memiliki akses premium.", font=self.f_tebal,
-                         text_color=HIJAU).pack(anchor="w", padx=18, pady=14)
-        else:
-            self._isi_paket()
+        self._isi_paket(premium_aktif=info["premium_aktif"], sudah_login=True)
         self._isi_riwayat()
 
     def _isi_status(self, info):
@@ -113,23 +97,113 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             ctk.CTkLabel(k, text=teks, font=self.f_kecil, text_color=TEKS_PUDAR
                          ).pack(anchor="w", padx=18, pady=(0, 14))
 
-    def _isi_paket(self):
-        k = self.kartu_paket
-        ctk.CTkLabel(k, text="Pilih paket premium", font=self.f_tebal, text_color=TEKS
-                     ).pack(anchor="w", padx=18, pady=(14, 10))
-        for paket in database.daftar_paket():
-            baris = ctk.CTkFrame(k, fg_color=BIRU_MUDA, corner_radius=12)
-            baris.pack(fill="x", padx=18, pady=6)
-            kiri = ctk.CTkFrame(baris, fg_color="transparent")
-            kiri.pack(side="left", fill="x", expand=True, padx=14, pady=10)
-            ctk.CTkLabel(kiri, text=paket["nama"], font=self.f_tebal, text_color=TEKS).pack(anchor="w")
-            ctk.CTkLabel(kiri, text=paket["deskripsi"], font=self.f_kecil, text_color=TEKS_PUDAR
-                         ).pack(anchor="w")
-            ctk.CTkLabel(baris, text=f"Rp {paket['harga']:,}".replace(",", "."), font=self.f_tebal,
-                         text_color=BIRU).pack(side="left", padx=10)
-            tombol_biru(baris, "Beli", lambda p=paket: PembayaranDialog(self, p)
-                       ).pack(side="right", padx=14, pady=10)
-        ctk.CTkLabel(k, text="", font=self.f_kecil).pack(pady=4)
+    def _isi_paket(self, premium_aktif=False, sudah_login=True):
+        wadah = self.wadah_paket
+        paket_list = database.daftar_paket()
+        kolom_paket = [
+            {
+                "judul": "Gratis",
+                "harga_teks": "Rp 0",
+                "sub": "5 sesi monitoring gratis",
+                "unggulan": False,
+                "fitur": FITUR_GRATIS,
+                "paket_db": None,
+            },
+            {
+                "judul": paket_list[0]["nama"],
+                "harga_teks": f"Rp {paket_list[0]['harga']:,}".replace(",", ".") + " / minggu",
+                "sub": paket_list[0]["deskripsi"],
+                "unggulan": False,
+                "fitur": FITUR_PREMIUM,
+                "paket_db": paket_list[0],
+            },
+            {
+                "judul": paket_list[1]["nama"],
+                "harga_teks": f"Rp {paket_list[1]['harga']:,}".replace(",", ".") + " / bulan",
+                "sub": paket_list[1]["deskripsi"],
+                "unggulan": True,
+                "fitur": FITUR_PREMIUM,
+                "paket_db": paket_list[1],
+            },
+        ]
+
+        paket_aktif = ""
+        if sudah_login and premium_aktif:
+            riwayat_bayar = database.ambil_pembayaran(self.dash.pengguna["id"], batas=1)
+            if riwayat_bayar:
+                paket_aktif = riwayat_bayar[0]["paket"]
+
+        for i in range(len(kolom_paket)):
+            wadah.grid_columnconfigure(i, weight=1, uniform="paket")
+
+        for i, item in enumerate(kolom_paket):
+            border_w = 2 if item["unggulan"] else 1
+            border_c = BIRU if item["unggulan"] else GARIS
+            kartu = ctk.CTkFrame(
+                wadah, fg_color="white", corner_radius=16,
+                border_width=border_w, border_color=border_c,
+            )
+            kartu.grid(row=0, column=i, padx=6, sticky="nsew")
+
+            ctk.CTkLabel(kartu, text=item["judul"], font=self.f_tebal,
+                         text_color=BIRU if item["unggulan"] else TEKS_PUDAR
+                         ).pack(pady=(18, 2))
+            ctk.CTkLabel(kartu, text=item["harga_teks"], font=self.f_besar, text_color=TEKS
+                         ).pack(pady=(0, 2))
+            ctk.CTkLabel(kartu, text=item["sub"], font=self.f_kecil, text_color=TEKS_PUDAR,
+                         wraplength=240, justify="center").pack(padx=14, pady=(0, 14))
+
+            if item["paket_db"] is None:
+                teks_btn = "Paket saat ini" if (sudah_login and not premium_aktif) else "Gratis"
+                btn = ctk.CTkButton(
+                    kartu, text=teks_btn, height=38, corner_radius=19,
+                    fg_color=BIRU_MUDA, text_color=TEKS_PUDAR, state="disabled",
+                )
+                btn.pack(padx=24, pady=(0, 16), fill="x")
+            elif not sudah_login:
+                btn = tombol_garis(
+                    kartu, "Masuk untuk Upgrade",
+                    lambda: self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan),
+                )
+                btn.configure(corner_radius=19, height=38)
+                btn.pack(padx=24, pady=(0, 16), fill="x")
+            elif premium_aktif and item["judul"] == paket_aktif:
+                if item["unggulan"]:
+                    btn = tombol_biru(kartu, "Perpanjang", lambda p=item["paket_db"]: PembayaranDialog(self, p))
+                    btn.configure(corner_radius=19, height=38)
+                else:
+                    btn = ctk.CTkButton(
+                        kartu, text="Paket saat ini", height=38, corner_radius=19,
+                        fg_color=BIRU_MUDA, text_color=HIJAU, state="disabled",
+                    )
+                btn.pack(padx=24, pady=(0, 16), fill="x")
+            elif premium_aktif and not item["unggulan"] and paket_aktif == "1 Bulan":
+                btn = ctk.CTkButton(
+                    kartu, text="Sudah 1 Bulan", height=38, corner_radius=19,
+                    fg_color=BIRU_MUDA, text_color=TEKS_PUDAR, state="disabled",
+                )
+                btn.pack(padx=24, pady=(0, 16), fill="x")
+            else:
+                if item["unggulan"]:
+                    btn = tombol_biru(kartu, "Upgrade", lambda p=item["paket_db"]: PembayaranDialog(self, p))
+                else:
+                    btn = tombol_garis(kartu, "Upgrade", lambda p=item["paket_db"]: PembayaranDialog(self, p))
+                btn.configure(corner_radius=19, height=38)
+                btn.pack(padx=24, pady=(0, 16), fill="x")
+
+            ctk.CTkFrame(kartu, fg_color=GARIS, height=1).pack(fill="x", padx=18, pady=(0, 12))
+
+            for teks_fitur in item["fitur"]:
+                baris = ctk.CTkFrame(kartu, fg_color="transparent")
+                baris.pack(fill="x", padx=18, pady=4)
+                ctk.CTkLabel(baris, text="•", font=self.f_tebal,
+                             text_color=BIRU if item["paket_db"] else TEKS_PUDAR, width=16
+                             ).pack(side="left", anchor="n")
+                ctk.CTkLabel(baris, text=teks_fitur, font=self.f_kecil, text_color=TEKS,
+                             wraplength=220, justify="left", anchor="w"
+                             ).pack(side="left", fill="x", expand=True)
+
+            ctk.CTkLabel(kartu, text="", font=self.f_kecil).pack(pady=6)
 
     def _isi_riwayat(self):
         k = self.kartu_riwayat
@@ -159,6 +233,8 @@ class PembayaranDialog(ctk.CTkToplevel):
         self.order_id = f"eyeguard-{self.dash.pengguna['id']}-{paket['kode']}-{uuid.uuid4().hex[:8]}"
         self.redirect_url = None
         self._job_poll = None
+        self._aktif = True
+        self._sedang_cek = False
 
         self.title("Pembayaran")
         self.geometry("420x440")
@@ -194,11 +270,22 @@ class PembayaranDialog(ctk.CTkToplevel):
         self._header_harga()
         ctk.CTkLabel(self.isi, text="Menghubungkan ke Midtrans...", font=self.halaman.f_kecil,
                      text_color=TEKS_PUDAR).pack(pady=20)
-        self.update_idletasks()
 
-        database.buat_transaksi_pending(self.dash.pengguna["id"], self.paket["kode"], self.order_id)
-        ok, hasil = payment.buat_transaksi(self.order_id, self.paket["harga"],
-                                           self.dash.pengguna["nama"], self.dash.pengguna.get("email", ""))
+        uid = self.dash.pengguna["id"]
+        nama = self.dash.pengguna["nama"]
+        email = self.dash.pengguna.get("email", "")
+        database.buat_transaksi_pending(uid, self.paket["kode"], self.order_id)
+
+        def _proses():
+            ok, hasil = payment.buat_transaksi(self.order_id, self.paket["harga"], nama, email)
+            if self._aktif:
+                self.after(0, lambda: self._selesai_mulai(ok, hasil))
+
+        threading.Thread(target=_proses, daemon=True).start()
+
+    def _selesai_mulai(self, ok, hasil):
+        if not self._aktif:
+            return
         if not ok:
             self._bersihkan()
             self._header_harga()
@@ -229,16 +316,32 @@ class PembayaranDialog(ctk.CTkToplevel):
         tombol_biru(self.isi, "Cek status sekarang", self._cek_sekali).pack(fill="x", pady=(0, 8))
         tombol_garis(self.isi, "Batalkan", self._tutup).pack(fill="x")
 
+    def _cek_async(self, lanjut_poll=False):
+        if not self._aktif or self._sedang_cek:
+            return
+        self._sedang_cek = True
+
+        def _proses():
+            status, metode = payment.cek_status(self.order_id)
+            if self._aktif:
+                self.after(0, lambda: self._selesai_cek(status, metode, lanjut_poll))
+
+        threading.Thread(target=_proses, daemon=True).start()
+
+    def _selesai_cek(self, status, metode, lanjut_poll):
+        self._sedang_cek = False
+        if not self._aktif:
+            return
+        if status is not None and self._proses_status(status, metode):
+            return
+        if lanjut_poll and self._aktif:
+            self._job_poll = self.after(4000, self._poll)
+
     def _cek_sekali(self):
-        status, metode = payment.cek_status(self.order_id)
-        self._proses_status(status, metode)
+        self._cek_async(lanjut_poll=False)
 
     def _poll(self):
-        status, metode = payment.cek_status(self.order_id)
-        if status is not None:
-            if self._proses_status(status, metode):
-                return
-        self._job_poll = self.after(4000, self._poll)
+        self._cek_async(lanjut_poll=True)
 
     def _proses_status(self, status, metode):
         if status in ("settlement", "capture"):
@@ -258,6 +361,7 @@ class PembayaranDialog(ctk.CTkToplevel):
         return False
 
     def _tutup(self, batal_polling=False):
+        self._aktif = False
         if self._job_poll is not None:
             self.after_cancel(self._job_poll)
         self.destroy()

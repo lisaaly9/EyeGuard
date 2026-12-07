@@ -211,3 +211,41 @@ def test_daftar_paket(db_tmp):
     paket = database.daftar_paket()
     assert len(paket) >= 1
     assert all("kode" in p and "harga" in p for p in paket)
+
+
+def test_riwayat_terpisah_per_pengguna(db_tmp):
+    _, _, uid1 = database.daftar_pengguna("User Satu", "u1@test.com", "123456")
+    _, _, uid2 = database.daftar_pengguna("User Dua", "u2@test.com", "123456")
+    ringkasan = {
+        "waktu_mulai": "2026-01-01 10:00:00",
+        "durasi_detik": 90,
+        "total_kedip": 15,
+        "kedip_per_menit": 10.0,
+        "kali_terlalu_dekat": 1,
+        "kali_dikunci": 0,
+        "status_fatigue": "Normal",
+    }
+    database.simpan_sesi(ringkasan, [], pengguna_id=uid1)
+    assert len(database.ambil_riwayat(10, pengguna_id=uid1)) == 1
+    assert len(database.ambil_riwayat(10, pengguna_id=uid2)) == 0
+
+
+def test_premium_kedaluwarsa_otomatis_nonaktif(db_tmp):
+    _, _, uid = database.daftar_pengguna("User Exp", "exp@test.com", "123456")
+    database.buat_transaksi_pending(uid, "mingguan", "order-exp")
+    database.tandai_pembayaran("order-exp", "berhasil", "qris")
+    assert database.info_premium(uid)["premium_aktif"] is True
+    with sqlite3.connect(db_tmp) as k:
+        k.execute(
+            "UPDATE tbl_pengguna SET premium_sampai = '2020-01-01 00:00:00' WHERE id = ?",
+            (uid,),
+        )
+    assert database.info_premium(uid)["premium_aktif"] is False
+
+
+def test_simpan_dan_ambil_kalibrasi_per_akun(db_tmp):
+    _, _, uid1 = database.daftar_pengguna("User A", "a@test.com", "123456")
+    _, _, uid2 = database.daftar_pengguna("User B", "b@test.com", "123456")
+    database.simpan_kalibrasi(uid1, 145.5)
+    assert database.ambil_kalibrasi(uid1) == 145.5
+    assert database.ambil_kalibrasi(uid2) is None

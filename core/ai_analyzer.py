@@ -1,5 +1,6 @@
 """Analisis riwayat monitoring dengan AI (Google Gemini API + cadangan analisis lokal)."""
 import os
+from xml.parsers.expat import model
 import requests
 
 try:
@@ -9,10 +10,10 @@ except ImportError:
     pass
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 URL_GEMINI = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
-    "{model}:generateContent?key={key}"
+    "{model}:generateContent"
 )
 
 
@@ -96,18 +97,21 @@ def analisis_riwayat(ringkasan, riwayat):
         f"10 Sesi Terakhir:\n{daftar_sesi}\n\n"
         "Berikan: (1) Ringkasan pola kebiasaan mata (2-3 kalimat), "
         "(2) 3 saran praktis yang sesuai data di atas, "
-        "(3) Penutup singkat bahwa ini bukan diagnosis medis."
+        "(3) Penutup singkat bahwa ini bukan diagnosis medis. "
+        "Tulis dalam teks biasa tanpa simbol markdown seperti tanda bintang (** atau *)."
     )
     try:
-        url = URL_GEMINI.format(model=GEMINI_MODEL, key=api_key)
+        model = os.environ.get("GEMINI_MODEL", "").strip() or GEMINI_MODEL
+        url = URL_GEMINI.format(model=model)
         r = requests.post(
             url,
+            headers={"x-goog-api-key": api_key.strip()},
             json={"contents": [{"parts": [{"text": prompt}]}]},
-            timeout=15,
+            timeout=20,
         )
         if r.status_code == 200:
             data = r.json()
-            teks = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            teks = data["candidates"][0]["content"]["parts"][0]["text"].strip().replace("**", "")
             return "Gemini AI", f"Skor Kebiasaan Layar: {skor}/100 ({label})\n\n{teks}"
     except Exception:
         pass

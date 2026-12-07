@@ -42,6 +42,7 @@ def buat_tabel():
             "ALTER TABLE tbl_pengguna ADD COLUMN sesi_terpakai INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE tbl_pengguna ADD COLUMN premium_aktif INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE tbl_pengguna ADD COLUMN premium_sampai TEXT",
+            "ALTER TABLE tbl_pengguna ADD COLUMN lebar_patokan REAL",
             "ALTER TABLE tbl_monitoring ADD COLUMN pengguna_id INTEGER",
             "ALTER TABLE tbl_pembayaran ADD COLUMN order_id TEXT",
         ):
@@ -97,6 +98,25 @@ def reset_threshold():
         k.execute("DELETE FROM tbl_threshold")
     for nama, v in DEFAULT.items():
         setattr(config, nama, v)
+
+
+def simpan_kalibrasi(pengguna_id, lebar):
+    with _db() as k:
+        k.execute(
+            "UPDATE tbl_pengguna SET lebar_patokan = ? WHERE id = ?",
+            (float(lebar), pengguna_id),
+        )
+
+
+def ambil_kalibrasi(pengguna_id):
+    with _db() as k:
+        b = k.execute(
+            "SELECT lebar_patokan FROM tbl_pengguna WHERE id = ?",
+            (pengguna_id,),
+        ).fetchone()
+    if b and b["lebar_patokan"] is not None:
+        return float(b["lebar_patokan"])
+    return None
 
 
 def simpan_sesi(ringkasan, peringatan, pengguna_id=None):

@@ -614,3 +614,19 @@ Proyek **EyeGuard** sebenarnya sudah berada di tahap yang **sangat maju dan memb
 - Fondasi pengujiannya juga sangat kuat (**94/94 test White Box lulus** dengan 87% statement / 82% branch coverage, dan **40/44 skenario Black Box nyata lulus**).
 
 Namun, agar proyek ini benar-benar **tuntas, bebas bug nyata, dan konsisten dengan dokumennya**, fokus utama berikutnya bukanlah membuat fitur baru, melainkan **menutup 5 lubang penting di Prioritas 1** (pemisahan riwayat per akun, penanganan kamera sibuk, hapus duplikasi navbar, masa berlaku Premium, dan perapian Logout), lalu menguji ulang sampai 44/44 Black Box lulus, menyinkronkan dokumen, dan (jika dibutuhkan) membungkusnya menjadi aplikasi siap pasang (`.exe`).
+
+---
+
+## 17. Pembaruan Progres Terbaru (Setelah Perbaikan Prioritas 1, 2, dan 3 — 2026-12-05)
+
+Seluruh pekerjaan **Prioritas 1** dan **Prioritas 2** serta perapian dokumentasi kode sudah **SELESAI** dilaksanakan dan diverifikasi langsung:
+
+| Bagian yang Diperbarui | Status Terbaru | Bukti Nyata |
+|---|---|---|
+| **Isolasi Riwayat & Kalibrasi Per Akun + `schema.sql`** | **SELESAI** | File `data/schema.sql` dibuat, `tbl_monitoring` memiliki `pengguna_id`, `tbl_pengguna` memiliki `lebar_patokan` dan `premium_sampai`. |
+| **Penanganan Kamera Sibuk (Google Meet / Zoom)** | **SELESAI** | Pembukaan kamera di background thread + deteksi frame gelap/polos (`mean < 5` / `std < 2`). Terbukti lulus di Black Box `UC04-02`. |
+| **Navbar, Full Window, & Alur Logout** | **SELESAI** | Duplikasi `_perbarui_navbar_akun` dihapus, jendela terbuka penuh (`zoomed`), Logout memiliki konfirmasi dan menghentikan monitoring. |
+| **Halaman Premium (3 Kartu) & Fitur AI Riwayat + Ekspor CSV** | **SELESAI** | 3 kartu berjejer ala Google One (Gratis, 1 Minggu, 1 Bulan dengan tombol Upgrade/Perpanjang), Midtrans non-blocking, Analisis AI Riwayat offline (`core/ai_analyzer.py`), dan Ekspor CSV. |
+| **White Box Testing** | **SELESAI** | **101 dari 101 test LULUS (`101 passed`)** — 94 test lama + 7 test baru (`WB-95` s.d. `WB-101`). |
+| **Black Box Testing** | **SELESAI** | **49 dari 49 skenario BERHASIL (0 Gagal, 0 Kosong)** di `docs/Black Box EyeGuard.xlsx`. |
+| **Dokumentasi Proyek (`README.md`, Draw.io, Laporan)** | **SELESAI** *(kode)* / **TINGGAL REVISI WORD** *(SRS & SDD)* | `README.md`, `laporan_white_box_testing.md`, dan typo di `IPPL_EyeGuard.drawio` sudah diperbarui. |

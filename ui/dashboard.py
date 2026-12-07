@@ -33,6 +33,7 @@ class Dashboard(ctk.CTk):
         self.geometry("1180x820")
         self.minsize(1000, 700)
         self.configure(fg_color=LATAR)
+        self.after(0, lambda: self.state("zoomed"))
 
         self.f_judul, self.f_besar, self.f_fatigue, self.f_tebal, self.f_kecil = buat_font()
 
@@ -268,6 +269,8 @@ class Dashboard(ctk.CTk):
         if self.pengguna is not None:
             lanjut()
         else:
+            if self.state() == "withdrawn":
+                self._tampilkan()
             self.panel_login.tampilkan(setelah_masuk=lanjut)
 
     def _login_berhasil(self, pengguna, lanjut):
@@ -275,6 +278,7 @@ class Dashboard(ctk.CTk):
         self._segarkan_status_premium()
         self.segarkan_beranda()
         self.halaman["Riwayat"].segarkan()
+        self.halaman["Premium"].segarkan()
         if lanjut is not None:
             lanjut()
 

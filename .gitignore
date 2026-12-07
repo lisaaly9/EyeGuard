@@ -5,3 +5,6 @@ data/eyeguard.db
 .vscode/
 *.zip
 .env
+build/
+dist/
+*.spec

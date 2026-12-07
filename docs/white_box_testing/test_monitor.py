@@ -151,3 +151,11 @@ def test_simpan_sesi_durasi_pendek(monkeypatch):
     with patch("core.monitor.database.simpan_sesi") as mock_simpan:
         m._simpan_sesi()
         mock_simpan.assert_not_called()
+
+
+def test_mulai_gagal_kamera_sibuk_tidak_kirim_frame():
+    m = buat_monitor()
+    m.kamera.buka.return_value = True
+    m.kamera.ambil_frame.return_value = None
+    assert m.mulai(pengguna_id=7) is False
+    m.kamera.tutup.assert_called_once()

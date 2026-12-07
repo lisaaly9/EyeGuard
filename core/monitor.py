@@ -46,12 +46,24 @@ class Monitor:
         if not self.kamera.buka():
             self._catat("Kamera tidak bisa dibuka")
             return False
-        if self.kamera.ambil_frame() is None:
+        frame_awal = None
+        for _ in range(3):
+            frame_awal = self.kamera.ambil_frame()
+            if frame_awal is not None and frame_awal.mean() >= 5 and frame_awal.std() >= 2:
+                break
+            time.sleep(0.05)
+        if frame_awal is None or frame_awal.mean() < 5 or frame_awal.std() < 2:
             self.kamera.tutup()
             self._catat("Kamera sedang dipakai aplikasi lain atau tidak mengirim gambar")
             return False
 
         self.pengguna_id = pengguna_id
+        self.jarak.lebar_patokan = None
+        if pengguna_id is not None:
+            try:
+                self.jarak.lebar_patokan = database.ambil_kalibrasi(pengguna_id)
+            except Exception:
+                pass
         self.analisis = EyeAnalyzer()
         self.fatigue = FatigueDetector()
         self.kunci.reset()
@@ -180,6 +192,11 @@ class Monitor:
 
         if self._minta_kalibrasi:
             self.jarak.kalibrasi(titik)
+            if self.pengguna_id is not None and isinstance(self.jarak.lebar_patokan, (int, float)):
+                try:
+                    database.simpan_kalibrasi(self.pengguna_id, self.jarak.lebar_patokan)
+                except Exception:
+                    pass
             self._minta_kalibrasi = False
             self._catat("Kalibrasi jarak tersimpan")
 

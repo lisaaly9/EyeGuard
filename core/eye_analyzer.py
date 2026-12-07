@@ -6,6 +6,8 @@ def hitung_ear(titik, indeks):
     p1, p2, p3, p4, p5, p6 = [titik[i] for i in indeks]
     tinggi = math.dist(p2, p6) + math.dist(p3, p5)
     lebar = 2 * math.dist(p1, p4)
+    if lebar == 0:
+        return 0.0
     return tinggi / lebar
 
 class EyeAnalyzer:
@@ -21,8 +23,6 @@ class EyeAnalyzer:
         ear_kanan = hitung_ear(titik, mata_kanan)
         ear_baru = (ear_kiri + ear_kanan) / 2
         ear_min = min(ear_kiri, ear_kanan)
-        self.ear = (ear_kiri + ear_kanan) / 2
-        self.tertutup = min(ear_kiri, ear_kanan) < config.AMBANG_EAR
         
         if self._ear_lalu is not None and abs(ear_baru - self._ear_lalu) > 0.18:
             ear_baru = (ear_baru + self._ear_lalu) / 2

@@ -356,3 +356,29 @@ Hasil total dari `coverage.json`:
 Berdasarkan audit final white box testing EyeGuard, test otomatis telah diperiksa dan diperbaiki agar lebih sesuai dengan implementasi aktual. Hasil eksekusi terakhir menunjukkan **94 collected, 94 passed, 0 failed, 0 error** dengan durasi **6.87s**. Statement coverage murni adalah **495/569 (87%)**, sedangkan branch coverage adalah **97/118 (82%)** dengan **11 partial branch**; persentase combined coverage.py adalah 86% dan tidak disamakan dengan statement coverage murni.
 
 Hasil ini **tidak berarti seluruh aplikasi EyeGuard sudah teruji**. Modul UI, `main.py`, loop integrasi monitor, deteksi MediaPipe nyata, kamera nyata, lock layar Windows nyata, dan integrasi Midtrans live belum terverifikasi otomatis. Temuan utama yang perlu diperhatikan adalah duplikasi method di `ui/dashboard.py` dan perilaku smoothing `EyeAnalyzer` yang dapat memperpanjang frame tertutup pada kondisi transisi tertentu.
+
+---
+
+## 12. Pembaruan Pasca-Perbaikan (2026-12-05)
+
+Setelah dilakukan perbaikan bug Prioritas 1 dan Prioritas 2 pada source code utama serta penambahan 7 test case baru (`WB-95` s.d. `WB-101`), pengujian otomatis dijalankan ulang:
+
+- **Perintah:** `.\.venv\Scripts\python.exe -m pytest docs\white_box_testing -q --cov=core --cov=data --cov=config --cov-branch --cov-report=term-missing`
+- **Hasil Eksekusi:** **101 collected, 101 passed, 0 failed, 0 error** (durasi **7.75s**).
+- **Cakupan Gabungan (core, data, config):** **672 statements (103 miss), 164 branches (22 partial), combined 83%**.
+
+### Tambahan Test Case (`WB-95` s.d. `WB-101`)
+| ID | Modul / Fungsi | Tujuan Pengujian | Status |
+|---|---|---|---|
+| WB-95 | `database.simpan_sesi` / `ambil_riwayat` | Memastikan riwayat monitoring terpisah per akun (`pengguna_id`) | PASS |
+| WB-96 | `database.info_premium` | Memastikan akses Premium otomatis nonaktif saat tanggal `premium_sampai` lewat | PASS |
+| WB-97 | `database.simpan_kalibrasi` / `ambil_kalibrasi` | Memastikan patokan kalibrasi jarak tersimpan terpisah per akun | PASS |
+| WB-98 | `monitor.Monitor.mulai` | Memastikan kamera sibuk (tidak mengirim gambar) langsung ditutup & ditolak | PASS |
+| WB-99 | `ai_analyzer.hitung_skor` | Memastikan skor 0 dan label "Belum ada data" saat riwayat kosong | PASS |
+| WB-100 | `ai_analyzer.hitung_skor` | Memastikan skor 100 ("Sangat Baik") pada kondisi riwayat normal | PASS |
+| WB-101 | `ai_analyzer.analisis_riwayat` | Memastikan mode Analisis Lokal (offline) berjalan tanpa API key | PASS |
+
+### Status Perbaikan Temuan Sebelumnya
+- **BUG-01 (`ui/dashboard.py` duplikasi `_perbarui_navbar_akun`):** **SUDAH DIPERBAIKI** (definisi duplikat dihapus).
+- **RISK-01 (`core/eye_analyzer.py` redundansi baris 24-25 + risiko bagi nol):** **SUDAH DIPERBAIKI** (baris mubazir dihapus dan ditambah penjagaan `if lebar == 0`).
+- **Path `conftest.py`:** **SUDAH DIPERBAIKI** agar menunjuk langsung ke root proyek `eyeguard/`.

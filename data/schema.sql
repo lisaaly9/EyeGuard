@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS tbl_pengguna (
     dibuat_pada    TEXT,
     sesi_terpakai  INTEGER NOT NULL DEFAULT 0,
     premium_aktif  INTEGER NOT NULL DEFAULT 0,
-    premium_sampai TEXT
+    premium_sampai TEXT,
+    lebar_patokan  REAL
 );
 
 CREATE TABLE IF NOT EXISTS tbl_monitoring (

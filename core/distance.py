@@ -20,7 +20,7 @@ class DistanceEstimator:
 
     def analisis(self, titik):
         self.lebar_sekarang = self.hitung_lebar(titik)
-        if self.sudah_kalibrasi():
+        if self.sudah_kalibrasi() and self.lebar_patokan > 0:
             self.rasio = self.lebar_sekarang / self.lebar_patokan
 
     def terlalu_dekat(self):
