@@ -8,7 +8,7 @@ from core import ai_analyzer
 from data import database
 from ui.tema import (BIRU, BIRU_MUDA, GARIS, MERAH, NAMA_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, format_durasi, format_waktu, tombol_biru, tombol_garis)
 
-LEBAR_GRAFIK, TINGGI_GRAFIK = 640, 180
+LEBAR_GRAFIK, TINGGI_GRAFIK = 1040, 185
 KOLOM = [("Waktu mulai", 3), ("Durasi", 2), ("Kedip/menit", 2), ("Terlalu dekat", 2), ("Fatigue", 2), ("", 1)]
 
 class HalamanRiwayat(ctk.CTkScrollableFrame):
@@ -26,29 +26,44 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         # ringkasan
         baris = ctk.CTkFrame(self, fg_color="transparent")
         baris.pack(fill="x", padx=18, pady=6)
-        daftar = [("sesi", "Total sesi"), ("waktu", "Total waktu"),("kedip", "Rata-rata kedip per menit"), ("dekat", "Kali terlalu dekat")]
-        for i, (kunci, judul) in enumerate(daftar):
+        daftar = [
+            ("sesi", "Total sesi", "Semua sesi tersimpan"),
+            ("waktu", "Total waktu", "Akumulasi durasi aktif"),
+            ("kedip", "Rata-rata kedip per menit", f"Batas ideal >= {config.KEDIP_MIN_PER_MENIT}/mnt"),
+            ("dekat", "Kali terlalu dekat", "Jaga jarak 50-60 cm"),
+        ]
+        self.stat_sub = {}
+        for i, (kunci, judul, sub) in enumerate(daftar):
             baris.grid_columnconfigure(i, weight=1, uniform="stat")
             k = buat_kartu(baris)
             k.grid(row=0, column=i, padx=6, sticky="nsew")
             ctk.CTkLabel(k, text=judul, font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(14, 0))
             nilai = ctk.CTkLabel(k, text="-", font=self.f_besar, text_color=TEKS)
-            nilai.pack(anchor="w", padx=18, pady=(0, 14))
+            nilai.pack(anchor="w", padx=18, pady=(2, 0))
+            lbl_sub = ctk.CTkLabel(k, text=sub, font=("Segoe UI", 10), text_color="#94A3B8")
+            lbl_sub.pack(anchor="w", padx=18, pady=(0, 12))
             self.stat[kunci] = nilai
+            self.stat_sub[kunci] = lbl_sub
 
         # analisis AI & ekspor (fitur premium)
         ai = buat_kartu(self)
         ai.pack(fill="x", padx=24, pady=8)
         atas_ai = ctk.CTkFrame(ai, fg_color="transparent")
-        atas_ai.pack(fill="x", padx=18, pady=(14, 6))
-        ctk.CTkLabel(atas_ai, text="Analisis AI Kebiasaan Mata  ·  Premium",
+        atas_ai.pack(fill="x", padx=18, pady=(14, 8))
+        ctk.CTkLabel(atas_ai, text="Analisis AI Kebiasaan Mata",
                      font=self.f_tebal, text_color=TEKS).pack(side="left")
+        self.badge_ai = ctk.CTkLabel(
+            atas_ai, text="Premium", font=("Segoe UI", 10, "bold"),
+            fg_color="#DBEAFE", text_color=BIRU, corner_radius=10, padx=10, pady=3,
+        )
+        self.badge_ai.pack(side="left", padx=(10, 0))
         tombol_garis(atas_ai, "Ekspor CSV", self._ekspor_csv).pack(side="right")
         self.btn_ai = tombol_biru(atas_ai, "Analisis dengan AI", self._jalankan_ai)
         self.btn_ai.pack(side="right", padx=(0, 8))
+
         self.lbl_ai = ctk.CTkTextbox(
             ai,
-            height=220,
+            height=215,
             font=self.f_kecil,
             text_color=TEKS_PUDAR,
             fg_color="#F8FAFC",
@@ -59,7 +74,7 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         )
         self.lbl_ai.pack(fill="x", padx=18, pady=(0, 14))
         self._set_teks_ai(
-            "Tekan 'Analisis dengan AI' untuk mendapatkan skor kebiasaan layar dan rekomendasi personal.",
+            "Tekan 'Analisis dengan AI' untuk mendapatkan ringkasan kebiasaan layar dan rekomendasi personal.",
             TEKS_PUDAR,
         )
 
@@ -67,9 +82,9 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         g = buat_kartu(self)
         g.pack(fill="x", padx=24, pady=8)
         ctk.CTkLabel(g, text="Kedip per menit tiap sesi", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 0))
-        ctk.CTkLabel(g, text="10 sesi terakhir, garis putus = batas minimum",font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 8))
-        self.canvas = tk.Canvas(g, width=LEBAR_GRAFIK, height=TINGGI_GRAFIK, bg="white", highlightthickness=0)
-        self.canvas.pack(anchor="w", padx=18, pady=(0, 14))
+        ctk.CTkLabel(g, text="10 sesi terakhir  ·  Biru = normal, Merah lembut = di bawah batas minimum", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 8))
+        self.canvas = tk.Canvas(g, width=LEBAR_GRAFIK, height=TINGGI_GRAFIK, bg="#F8FAFC", highlightthickness=1, highlightbackground="#E2E8F0")
+        self.canvas.pack(fill="x", padx=18, pady=(0, 14))
 
         # tabel riwayat
         t = buat_kartu(self)
@@ -116,6 +131,7 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
                 lambda: self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan),
             ).pack(anchor="w", pady=(0, 6))
             self._tampil_detail(None)
+            self.badge_ai.configure(text="Premium")
             self._set_teks_ai(
                 "Masuk dulu untuk menggunakan Analisis AI dan Ekspor CSV.",
                 TEKS_PUDAR,
@@ -130,15 +146,22 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
             self._tampil_error()
             return
 
-        self.stat["sesi"].configure(text=str(total["jumlah_sesi"]))
-        self.stat["waktu"].configure(text=format_durasi(total["total_durasi"]))
-        self.stat["kedip"].configure(text=f"{total['rata_kedip']:.0f}")
-        self.stat["dekat"].configure(text=str(total["total_dekat"]))
+        self.stat["sesi"].configure(text=str(total["jumlah_sesi"]), text_color=TEKS)
+        self.stat["waktu"].configure(text=format_durasi(total["total_durasi"]), text_color=TEKS)
+        self.stat["kedip"].configure(text=f"{total['rata_kedip']:.0f}", text_color=TEKS)
+        warna_dekat = MERAH if total["total_dekat"] > 0 else TEKS
+        self.stat["dekat"].configure(text=str(total["total_dekat"]), text_color=warna_dekat)
+        self.stat_sub["dekat"].configure(
+            text="Perlu jaga jarak 50-60 cm" if total["total_dekat"] > 0 else "Jarak pandang aman",
+            text_color=MERAH if total["total_dekat"] > 0 else "#94A3B8",
+        )
+        self.badge_ai.configure(text="Premium")
+
         self._gambar_grafik(riwayat[:10][::-1])   # urut dari yang paling lama
         self._isi_tabel(riwayat)
         self._tampil_detail(None)
         self._set_teks_ai(
-            "Tekan 'Analisis dengan AI' untuk mendapatkan skor kebiasaan layar dan rekomendasi personal.",
+            "Tekan 'Analisis dengan AI' untuk mendapatkan ringkasan kebiasaan layar dan rekomendasi personal.",
             TEKS_PUDAR,
         )
 
@@ -174,6 +197,7 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
 
     def _tampil_hasil_ai(self, sumber, hasil):
         self.btn_ai.configure(state="normal", text="Analisis dengan AI")
+        self.badge_ai.configure(text=f"Sumber: {sumber}")
         self._set_teks_ai(f"[{sumber}]\n{hasil}", TEKS)
 
     def _ekspor_csv(self):
@@ -254,23 +278,25 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
             c.create_text(w / 2, h / 2, text="Belum ada data untuk ditampilkan",fill=TEKS_PUDAR, font=("Segoe UI", 11))
             return
 
-        kiri, bawah, atas = 10, 26, 18
+        kiri, kanan, bawah, atas = 18, 18, 28, 22
         nilai = [s["kedip_per_menit"] for s in sesi]
-        puncak = max(20, max(nilai) * 1.15)
+        puncak = max(20, max(nilai) * 1.18)
         tinggi_area = h - bawah - atas
 
         def y(v):
             return h - bawah - (v / puncak) * tinggi_area
 
-        c.create_line(kiri, h - bawah, w, h - bawah, fill=GARIS)
+        c.create_line(kiri, h - bawah, w - kanan, h - bawah, fill=GARIS)
         batas = y(config.KEDIP_MIN_PER_MENIT)
-        c.create_line(kiri, batas, w, batas, fill=MERAH, dash=(5, 4))
+        c.create_line(kiri, batas, w - kanan, batas, fill="#94A3B8", dash=(5, 4))
+        c.create_text(w - kanan - 4, batas - 8, text=f"Min: {config.KEDIP_MIN_PER_MENIT}/mnt", fill=TEKS_PUDAR, font=("Segoe UI", 8), anchor="e")
 
-        langkah = (w - kiri) / len(sesi)
-        lebar_bar = min(46, langkah * 0.6)
+        langkah = (w - kiri - kanan) / len(sesi)
+        lebar_bar = min(64, langkah * 0.55)
         for i, s in enumerate(sesi):
             tengah = kiri + langkah * (i + 0.5)
             v = s["kedip_per_menit"]
-            c.create_rectangle(tengah - lebar_bar / 2, y(v), tengah + lebar_bar / 2, h - bawah, fill=BIRU, outline="")
-            c.create_text(tengah, y(v) - 9, text=f"{v:.0f}", fill=TEKS, font=("Segoe UI", 10, "bold"))
-            c.create_text(tengah, h - bawah + 12, text=format_waktu(s["waktu_mulai"])[:5], fill=TEKS_PUDAR, font=("Segoe UI", 9))
+            warna_bar = BIRU if v >= config.KEDIP_MIN_PER_MENIT else "#F87171"
+            c.create_rectangle(tengah - lebar_bar / 2, y(v), tengah + lebar_bar / 2, h - bawah, fill=warna_bar, outline="")
+            c.create_text(tengah, y(v) - 10, text=f"{v:.0f}", fill=TEKS, font=("Segoe UI", 10, "bold"))
+            c.create_text(tengah, h - bawah + 14, text=format_waktu(s["waktu_mulai"])[:5], fill=TEKS_PUDAR, font=("Segoe UI", 9))
