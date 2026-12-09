@@ -6,7 +6,7 @@ import customtkinter as ctk
 import config
 from core import ai_analyzer
 from data import database
-from ui.tema import (BIRU, BIRU_MUDA, GARIS, MERAH, NAMA_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, format_durasi, format_waktu, tombol_biru, tombol_garis)
+from ui.tema import (BIRU, BIRU_MUDA, GARIS, MERAH, NAMA_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, format_durasi, format_waktu, susun_grid, tombol_biru, tombol_garis)
 
 LEBAR_GRAFIK, TINGGI_GRAFIK = 1040, 185
 KOLOM = [("Waktu mulai", 3), ("Durasi", 2), ("Kedip/menit", 2), ("Terlalu dekat", 2), ("Fatigue", 2), ("", 1)]
@@ -24,8 +24,8 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         ctk.CTkLabel(self, text="Ringkasan semua sesi monitoring yang tersimpan di komputer ini.", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=24, pady=(0, 10))
 
         # ringkasan
-        baris = ctk.CTkFrame(self, fg_color="transparent")
-        baris.pack(fill="x", padx=18, pady=6)
+        self._baris_stat = ctk.CTkFrame(self, fg_color="transparent")
+        self._baris_stat.pack(fill="x", padx=18, pady=6)
         daftar = [
             ("sesi", "Total sesi", "Semua sesi tersimpan"),
             ("waktu", "Total waktu", "Akumulasi durasi aktif"),
@@ -33,10 +33,11 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
             ("dekat", "Kali terlalu dekat", "Jaga jarak 50-60 cm"),
         ]
         self.stat_sub = {}
+        self._kartu_stat = []
+        self._mode_stat = None
+        self._sesi_terakhir = []
         for i, (kunci, judul, sub) in enumerate(daftar):
-            baris.grid_columnconfigure(i, weight=1, uniform="stat")
-            k = buat_kartu(baris)
-            k.grid(row=0, column=i, padx=6, sticky="nsew")
+            k = buat_kartu(self._baris_stat)
             ctk.CTkLabel(k, text=judul, font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(14, 0))
             nilai = ctk.CTkLabel(k, text="-", font=self.f_besar, text_color=TEKS)
             nilai.pack(anchor="w", padx=18, pady=(2, 0))
@@ -44,6 +45,9 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
             lbl_sub.pack(anchor="w", padx=18, pady=(0, 12))
             self.stat[kunci] = nilai
             self.stat_sub[kunci] = lbl_sub
+            self._kartu_stat.append(k)
+        susun_grid(self._baris_stat, self._kartu_stat, 4, "stat")
+        self._baris_stat.bind("<Configure>", self._atur_responsif)
 
         # analisis AI & ekspor (fitur premium)
         ai = buat_kartu(self)
@@ -85,6 +89,7 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         ctk.CTkLabel(g, text="10 sesi terakhir  ·  Biru = normal, Merah lembut = di bawah batas minimum", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 8))
         self.canvas = tk.Canvas(g, width=LEBAR_GRAFIK, height=TINGGI_GRAFIK, bg="#F8FAFC", highlightthickness=1, highlightbackground="#E2E8F0")
         self.canvas.pack(fill="x", padx=18, pady=(0, 14))
+        self.canvas.bind("<Configure>", lambda e: self._gambar_grafik(self._sesi_terakhir))
 
         # tabel riwayat
         t = buat_kartu(self)
@@ -104,6 +109,15 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         ctk.CTkLabel(self, text="EyeGuard · indikator kelelahan mata, bukan diagnosis medis", font=self.f_kecil, text_color=TEKS_PUDAR).pack(pady=(8, 16))
 
     # aksi
+    def _atur_responsif(self, event=None):
+        lebar = event.width if event is not None else self._baris_stat.winfo_width()
+        if lebar < 100:
+            return
+        kolom = 2 if lebar < 820 else 4
+        if kolom != self._mode_stat:
+            self._mode_stat = kolom
+            susun_grid(self._baris_stat, self._kartu_stat, kolom, "stat")
+
     def _set_teks_ai(self, teks, warna=TEKS):
         self.lbl_ai.configure(state="normal", text_color=warna)
         self.lbl_ai.delete("1.0", "end")
@@ -271,9 +285,11 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         self.lbl_detail.configure(text=teks or "Tidak ada peringatan pada sesi ini.")
 
     def _gambar_grafik(self, sesi):
+        self._sesi_terakhir = sesi
         c = self.canvas
         c.delete("all")
-        w, h = LEBAR_GRAFIK, TINGGI_GRAFIK
+        w = max(320, c.winfo_width())
+        h = TINGGI_GRAFIK
         if not sesi:
             c.create_text(w / 2, h / 2, text="Belum ada data untuk ditampilkan",fill=TEKS_PUDAR, font=("Segoe UI", 11))
             return

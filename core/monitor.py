@@ -8,6 +8,7 @@ from core.distance import DistanceEstimator
 from core.screen_lock import ScreenLocker
 from core.fatigue import FatigueDetector
 from core.gaze import deteksi_arah
+from core import sound_alert
 from data import database
 
 MAKS_PERINGATAN = 20
@@ -34,12 +35,14 @@ class Monitor:
 
         self._dekat_lalu = False
         self._fatigue_lalu = ""
+        self._mulai_mengantuk = None
         self.pengguna_id = None
         self.waktu_mulai = time.time()
         self.waktu_mulai_teks = ""
         self.jumlah_terlalu_dekat = 0
         self.jumlah_dikunci = 0
 
+    # mulai & hentikan monitoring kamera
     def mulai(self, pengguna_id=None):
         if self._jalan:
             return True
@@ -69,6 +72,7 @@ class Monitor:
         self.kunci.reset()
         self._dekat_lalu = False
         self._fatigue_lalu = ""
+        self._mulai_mengantuk = None
         self.waktu_mulai = time.time()
         self.waktu_mulai_teks = time.strftime("%Y-%m-%d %H:%M:%S")
         self.jumlah_terlalu_dekat = 0
@@ -129,6 +133,7 @@ class Monitor:
             del self._peringatan[:-MAKS_PERINGATAN]
             self._peringatan_sesi.append((time.strftime("%H:%M:%S"), teks))
 
+    # simpan ringkasan sesi & peringatan ke database
     def _simpan_sesi(self):
         durasi = int(time.time() - self.waktu_mulai)
         if durasi < 5:
@@ -148,6 +153,7 @@ class Monitor:
         except Exception as e:
             print("Gagal menyimpan riwayat:", e)
 
+    # loop utama pembacaan frame kamera
     def _loop(self):
         detektor = FaceDetector()
         try:
@@ -178,6 +184,7 @@ class Monitor:
         self.kunci.reset()
         self.fatigue.reset()
         self._dekat_lalu = False
+        self._mulai_mengantuk = None
         with self._gembok:
             self._data["wajah"] = False
             self._data["terlalu_dekat"] = False
@@ -185,6 +192,7 @@ class Monitor:
             self._data["arah_pandang"] = "-"
             self._data["durasi"] = int(time.time() - self.waktu_mulai)
 
+    # proses deteksi mata, jarak, fatigue, suara, & kunci layar
     def _dengan_wajah(self, frame, titik):
         self.analisis.analisis(titik, MATA_KIRI, MATA_KANAN)
         self.jarak.analisis(titik)
@@ -207,11 +215,19 @@ class Monitor:
         if dekat and not self._dekat_lalu:
             self.jumlah_terlalu_dekat += 1
             self._catat("Terlalu dekat dengan layar")
+            sound_alert.putar_terlalu_dekat()
         self._dekat_lalu = dekat
 
         status = self.fatigue.status
         if status != self._fatigue_lalu and status in ("Lelah", "Mengantuk"):
             self._catat(f"Indikator fatigue: {status}")
+        if status == "Mengantuk":
+            if self._mulai_mengantuk is None:
+                self._mulai_mengantuk = time.time()
+            elif time.time() - self._mulai_mengantuk >= 10.0:
+                sound_alert.putar_mengantuk()
+        else:
+            self._mulai_mengantuk = None
         self._fatigue_lalu = status
 
         if baru_dikunci:

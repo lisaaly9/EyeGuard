@@ -22,6 +22,7 @@ BATAS = {
 DEFAULT = {nama: getattr(config, nama) for nama in BATAS}
 
 
+# koneksi & inisialisasi database
 @contextmanager
 def _db():
     k = sqlite3.connect(PATH_DB)
@@ -53,6 +54,7 @@ def buat_tabel():
 
 
 # --- threshold ---
+# pengaturan threshold monitoring
 def muat_ke_config():
     with _db() as k:
         for baris in k.execute("SELECT nama, nilai FROM tbl_threshold"):
@@ -100,6 +102,7 @@ def reset_threshold():
         setattr(config, nama, v)
 
 
+# kalibrasi jarak per akun
 def simpan_kalibrasi(pengguna_id, lebar):
     with _db() as k:
         k.execute(
@@ -119,6 +122,7 @@ def ambil_kalibrasi(pengguna_id):
     return None
 
 
+# riwayat sesi monitoring (per akun)
 def simpan_sesi(ringkasan, peringatan, pengguna_id=None):
     with _db() as k:
         cur = k.execute(
@@ -179,6 +183,7 @@ def ringkasan_total(pengguna_id=None):
 
 
 # --- akun pengguna ---
+# autentikasi & akun pengguna (registrasi, login, hash password)
 def _hash_password(password, garam=None):
     garam = garam or os.urandom(16).hex()
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), garam.encode("utf-8"), 100_000).hex()
@@ -207,6 +212,15 @@ def validasi_registrasi(nama, email, password):
     if ada:
         return False, "Email sudah terdaftar."
     return True, ""
+
+
+def email_terdaftar(email):
+    with _db() as k:
+        row = k.execute(
+            "SELECT 1 FROM tbl_pengguna WHERE email = ?",
+            (email.strip().lower(),),
+        ).fetchone()
+        return row is not None
 
 
 def daftar_pengguna(nama, email, password):
@@ -245,6 +259,7 @@ def daftar_paket():
     return PAKET_PREMIUM
 
 
+# status kuota gratis & masa aktif premium (auto-expired)
 def info_premium(pengguna_id):
     with _db() as k:
         b = k.execute(
@@ -279,6 +294,7 @@ def pakai_sesi(pengguna_id):
         k.execute("UPDATE tbl_pengguna SET sesi_terpakai = sesi_terpakai + 1 WHERE id = ?", (pengguna_id,))
 
 
+# transaksi pembayaran Midtrans & akumulasi masa aktif
 def buat_transaksi_pending(pengguna_id, kode_paket, order_id):
     paket = next((p for p in PAKET_PREMIUM if p["kode"] == kode_paket), None)
     if paket is None:
@@ -308,7 +324,20 @@ def tandai_pembayaran(order_id, status, metode=""):
             if trx:
                 paket = next((p for p in PAKET_PREMIUM if p["nama"] == trx["paket"]), None)
                 durasi_hari = paket["durasi_hari"] if paket else 30
-                sampai = (datetime.now() + timedelta(days=durasi_hari)).strftime("%Y-%m-%d %H:%M:%S")
+                sekarang = datetime.now()
+                row = k.execute(
+                    "SELECT premium_sampai FROM tbl_pengguna WHERE id = ?",
+                    (trx["pengguna_id"],),
+                ).fetchone()
+                awal = sekarang
+                if row and row["premium_sampai"]:
+                    try:
+                        lama = datetime.strptime(row["premium_sampai"], "%Y-%m-%d %H:%M:%S")
+                        if lama > sekarang:
+                            awal = lama
+                    except ValueError:
+                        pass
+                sampai = (awal + timedelta(days=durasi_hari)).strftime("%Y-%m-%d %H:%M:%S")
                 k.execute(
                     "UPDATE tbl_pengguna SET premium_aktif = 1, premium_sampai = ? WHERE id = ?",
                     (sampai, trx["pengguna_id"]),

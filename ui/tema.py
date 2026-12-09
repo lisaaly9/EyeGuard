@@ -42,6 +42,14 @@ def buat_font():
 def buat_kartu(parent):
     return ctk.CTkFrame(parent, fg_color="white", corner_radius=16, border_width=1, border_color=GARIS)
 
+
+def susun_grid(wadah, kartu_list, kolom, uniform="g"):
+    """Susun daftar kartu ke dalam grid responsif sesuai jumlah kolom."""
+    for c in range(4):
+        wadah.grid_columnconfigure(c, weight=1 if c < kolom else 0, uniform=uniform if c < kolom else "")
+    for i, k in enumerate(kartu_list):
+        k.grid(row=i // kolom, column=i % kolom, padx=6, pady=6, sticky="nsew")
+
 def tombol_biru(parent, teks, perintah):
     return ctk.CTkButton(parent, text=teks, height=40, corner_radius=12, fg_color=BIRU, hover_color=BIRU_GELAP, command=perintah)
 

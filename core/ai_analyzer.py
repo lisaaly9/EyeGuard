@@ -1,6 +1,5 @@
 """Analisis riwayat monitoring dengan AI (Google Gemini API + cadangan analisis lokal)."""
 import os
-from xml.parsers.expat import model
 import requests
 
 try:
@@ -17,6 +16,7 @@ URL_GEMINI = (
 )
 
 
+# hitung skor kebiasaan layar (0-100)
 def hitung_skor(ringkasan, riwayat):
     """Menghitung skor kebiasaan layar 0-100 berdasarkan data riwayat."""
     if not riwayat:
@@ -45,6 +45,7 @@ def hitung_skor(ringkasan, riwayat):
     return skor, label
 
 
+# analisis lokal (dipakai kalau offline atau API limit)
 def _analisis_lokal(ringkasan, riwayat, skor, label):
     """Cadangan analisis otomatis lokal jika tidak ada internet / API key Gemini."""
     rata_kedip = ringkasan.get("rata_kedip", 0)
@@ -72,6 +73,7 @@ def _analisis_lokal(ringkasan, riwayat, skor, label):
     )
 
 
+# analisis riwayat lewat Gemini AI
 def analisis_riwayat(ringkasan, riwayat):
     """Mengembalikan (sumber, teks_hasil). sumber: 'Gemini AI' atau 'Analisis Lokal'."""
     if not riwayat:

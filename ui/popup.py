@@ -31,11 +31,10 @@ class PopupPeringatan:
         kotak.overrideredirect(True)
         kotak.attributes("-topmost", True)
         kotak.configure(bg=MERAH)
-        lebar, tinggi = 340, 120
-        x = self.jendela.winfo_screenwidth() - lebar - 24
+        lebar, tinggi = 460, 165
+        x = self.jendela.winfo_screenwidth() - lebar - 28
         y = self.jendela.winfo_screenheight() - tinggi - 90
         kotak.geometry(f"{lebar}x{tinggi}+{x}+{y}")
-        self.label = tk.Label(kotak, text="", bg=MERAH, fg="white", font=("Segoe UI", 14, "bold"), justify="center")
-        self.label.pack(expand=True, fill="both", padx=12, pady=12)
+        self.label = tk.Label(kotak, text="", bg=MERAH, fg="white", font=("Segoe UI", 18, "bold"), justify="center")
+        self.label.pack(expand=True, fill="both", padx=20, pady=18)
         self.kotak = kotak
-        winsound.MessageBeep()

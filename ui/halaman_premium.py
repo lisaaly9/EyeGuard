@@ -47,8 +47,13 @@ class HalamanPremium(ctk.CTkScrollableFrame):
                          font=self.f_kecil, text_color=AMBER).pack(anchor="w", padx=24, pady=(0, 10))
 
         self.kartu_status = self._kartu()
+        self._kartu_paket = {}
+        self._daftar_kartu = []
+        self._label_fitur = []
+        self._mode_kolom = None
         self.wadah_paket = ctk.CTkFrame(self, fg_color="transparent")
         self.wadah_paket.pack(fill="x", padx=18, pady=8)
+        self.wadah_paket.bind("<Configure>", self._atur_responsif)
         self.kartu_riwayat = self._kartu()
 
     def segarkan(self):
@@ -97,8 +102,48 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             ctk.CTkLabel(k, text=teks, font=self.f_kecil, text_color=TEKS_PUDAR
                          ).pack(anchor="w", padx=18, pady=(0, 14))
 
+    def _pilih_kartu(self, judul_dipilih):
+        """Pindahkan garis biru & judul biru ke kartu paket yang diklik user."""
+        self._paket_dipilih = judul_dipilih
+        for judul, (kartu, lbl_judul, btn, bisa_biru) in self._kartu_paket.items():
+            aktif = (judul == judul_dipilih)
+            kartu.configure(border_width=2 if aktif else 1, border_color=BIRU if aktif else GARIS)
+            lbl_judul.configure(text_color=BIRU if aktif else TEKS_PUDAR)
+            if bisa_biru:
+                if aktif:
+                    btn.configure(fg_color=BIRU, text_color="white", border_width=0)
+                else:
+                    btn.configure(fg_color="white", text_color=BIRU, border_width=1, border_color=BIRU)
+
+    def _atur_responsif(self, event=None):
+        """Susun kartu 3 kolom saat full screen, atau 1 kolom saat split screen (< 860px)."""
+        if not self._daftar_kartu:
+            return
+        lebar = event.width if event is not None else self.wadah_paket.winfo_width()
+        if lebar < 100:
+            return
+        kolom = 1 if lebar < 860 else 3
+        if kolom != self._mode_kolom:
+            self._mode_kolom = kolom
+            for c in range(3):
+                self.wadah_paket.grid_columnconfigure(
+                    c, weight=1 if c < kolom else 0, uniform="paket" if c < kolom else ""
+                )
+            for i, kartu in enumerate(self._daftar_kartu):
+                if kolom == 1:
+                    kartu.grid(row=i, column=0, padx=6, pady=6, sticky="nsew")
+                else:
+                    kartu.grid(row=0, column=i, padx=6, pady=0, sticky="nsew")
+        wrap = max(180, (lebar // kolom) - 70)
+        for lbl in self._label_fitur:
+            lbl.configure(wraplength=wrap)
+
     def _isi_paket(self, premium_aktif=False, sudah_login=True):
         wadah = self.wadah_paket
+        self._kartu_paket = {}
+        self._daftar_kartu = []
+        self._label_fitur = []
+        self._mode_kolom = None
         paket_list = database.daftar_paket()
         kolom_paket = [
             {
@@ -112,7 +157,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             {
                 "judul": paket_list[0]["nama"],
                 "harga_teks": f"Rp {paket_list[0]['harga']:,}".replace(",", ".") + " / minggu",
-                "sub": paket_list[0]["deskripsi"],
+                "sub": "Akses premium 7 hari",
                 "unggulan": False,
                 "fitur": FITUR_PREMIUM,
                 "paket_db": paket_list[0],
@@ -120,7 +165,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             {
                 "judul": paket_list[1]["nama"],
                 "harga_teks": f"Rp {paket_list[1]['harga']:,}".replace(",", ".") + " / bulan",
-                "sub": paket_list[1]["deskripsi"],
+                "sub": "Akses premium 30 hari",
                 "unggulan": True,
                 "fitur": FITUR_PREMIUM,
                 "paket_db": paket_list[1],
@@ -137,73 +182,76 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             wadah.grid_columnconfigure(i, weight=1, uniform="paket")
 
         for i, item in enumerate(kolom_paket):
-            border_w = 2 if item["unggulan"] else 1
-            border_c = BIRU if item["unggulan"] else GARIS
             kartu = ctk.CTkFrame(
                 wadah, fg_color="white", corner_radius=16,
-                border_width=border_w, border_color=border_c,
+                border_width=1, border_color=GARIS,
             )
             kartu.grid(row=0, column=i, padx=6, sticky="nsew")
 
-            ctk.CTkLabel(kartu, text=item["judul"], font=self.f_tebal,
-                         text_color=BIRU if item["unggulan"] else TEKS_PUDAR
-                         ).pack(pady=(18, 2))
-            ctk.CTkLabel(kartu, text=item["harga_teks"], font=self.f_besar, text_color=TEKS
+            lbl_judul = ctk.CTkLabel(kartu, text=item["judul"], font=self.f_tebal, text_color=TEKS_PUDAR)
+            lbl_judul.pack(pady=(18, 2))
+            ctk.CTkLabel(kartu, text=item["harga_teks"], font=ctk.CTkFont(size=20, weight="bold"), text_color=TEKS
                          ).pack(pady=(0, 2))
             ctk.CTkLabel(kartu, text=item["sub"], font=self.f_kecil, text_color=TEKS_PUDAR,
-                         wraplength=240, justify="center").pack(padx=14, pady=(0, 14))
+                         wraplength=175, justify="center", height=28).pack(padx=12, pady=(0, 12))
 
+            bisa_biru = False
             if item["paket_db"] is None:
                 teks_btn = "Paket saat ini" if (sudah_login and not premium_aktif) else "Gratis"
                 btn = ctk.CTkButton(
                     kartu, text=teks_btn, height=38, corner_radius=19,
                     fg_color=BIRU_MUDA, text_color=TEKS_PUDAR, state="disabled",
                 )
-                btn.pack(padx=24, pady=(0, 16), fill="x")
             elif not sudah_login:
+                bisa_biru = True
                 btn = tombol_garis(
                     kartu, "Masuk untuk Upgrade",
-                    lambda: self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan),
+                    lambda j=item["judul"]: (self._pilih_kartu(j), self.dash.panel_login.tampilkan(setelah_masuk=self.segarkan)),
                 )
-                btn.configure(corner_radius=19, height=38)
-                btn.pack(padx=24, pady=(0, 16), fill="x")
             elif premium_aktif and item["judul"] == paket_aktif:
                 if item["unggulan"]:
-                    btn = tombol_biru(kartu, "Perpanjang", lambda p=item["paket_db"]: PembayaranDialog(self, p))
-                    btn.configure(corner_radius=19, height=38)
+                    bisa_biru = True
+                    btn = tombol_biru(kartu, "Perpanjang", lambda p=item["paket_db"], j=item["judul"]: (self._pilih_kartu(j), PembayaranDialog(self, p)))
                 else:
                     btn = ctk.CTkButton(
                         kartu, text="Paket saat ini", height=38, corner_radius=19,
                         fg_color=BIRU_MUDA, text_color=HIJAU, state="disabled",
                     )
-                btn.pack(padx=24, pady=(0, 16), fill="x")
             elif premium_aktif and not item["unggulan"] and paket_aktif == "1 Bulan":
                 btn = ctk.CTkButton(
                     kartu, text="Sudah 1 Bulan", height=38, corner_radius=19,
                     fg_color=BIRU_MUDA, text_color=TEKS_PUDAR, state="disabled",
                 )
-                btn.pack(padx=24, pady=(0, 16), fill="x")
             else:
-                if item["unggulan"]:
-                    btn = tombol_biru(kartu, "Upgrade", lambda p=item["paket_db"]: PembayaranDialog(self, p))
-                else:
-                    btn = tombol_garis(kartu, "Upgrade", lambda p=item["paket_db"]: PembayaranDialog(self, p))
-                btn.configure(corner_radius=19, height=38)
-                btn.pack(padx=24, pady=(0, 16), fill="x")
+                bisa_biru = True
+                btn = tombol_garis(kartu, "Upgrade", lambda p=item["paket_db"], j=item["judul"]: (self._pilih_kartu(j), PembayaranDialog(self, p)))
 
-            ctk.CTkFrame(kartu, fg_color=GARIS, height=1).pack(fill="x", padx=18, pady=(0, 12))
+            btn.configure(corner_radius=19, height=38)
+            btn.pack(padx=18, pady=(0, 16), fill="x")
+
+            ctk.CTkFrame(kartu, fg_color=GARIS, height=1).pack(fill="x", padx=16, pady=(0, 12))
 
             for teks_fitur in item["fitur"]:
                 baris = ctk.CTkFrame(kartu, fg_color="transparent")
-                baris.pack(fill="x", padx=18, pady=4)
+                baris.pack(fill="x", padx=14, pady=3)
                 ctk.CTkLabel(baris, text="•", font=self.f_tebal,
-                             text_color=BIRU if item["paket_db"] else TEKS_PUDAR, width=16
+                             text_color=BIRU if item["paket_db"] else TEKS_PUDAR, width=14
                              ).pack(side="left", anchor="n")
-                ctk.CTkLabel(baris, text=teks_fitur, font=self.f_kecil, text_color=TEKS,
-                             wraplength=220, justify="left", anchor="w"
-                             ).pack(side="left", fill="x", expand=True)
+                lbl_f = ctk.CTkLabel(
+                    baris, text=teks_fitur, font=self.f_kecil, text_color=TEKS,
+                    wraplength=240, justify="left", anchor="w",
+                )
+                lbl_f.pack(side="left", fill="x", expand=True)
+                self._label_fitur.append(lbl_f)
 
             ctk.CTkLabel(kartu, text="", font=self.f_kecil).pack(pady=6)
+            self._daftar_kartu.append(kartu)
+            self._kartu_paket[item["judul"]] = (kartu, lbl_judul, btn, bisa_biru)
+            for w in (kartu, lbl_judul):
+                w.bind("<Button-1>", lambda e, j=item["judul"]: self._pilih_kartu(j))
+
+        self._pilih_kartu(getattr(self, "_paket_dipilih", "1 Bulan"))
+        self.after(20, self._atur_responsif)
 
     def _isi_riwayat(self):
         k = self.kartu_riwayat

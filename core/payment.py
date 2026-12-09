@@ -1,8 +1,6 @@
-"""Integrasi Midtrans (Snap API) untuk pembayaran premium EyeGuard."""
 import base64
 import os
 import webbrowser
-
 import requests
 
 try:
@@ -29,6 +27,7 @@ def _header():
     return {"Authorization": f"Basic {token}", "Content-Type": "application/json", "Accept": "application/json"}
 
 
+# buat transaksi baru ke Midtrans Snap
 def buat_transaksi(order_id, harga, nama, email):
     """Mengembalikan (berhasil, redirect_url_atau_pesan_error)."""
     if not SERVER_KEY:
@@ -47,6 +46,7 @@ def buat_transaksi(order_id, harga, nama, email):
     return True, r.json()["redirect_url"]
 
 
+# cek status pembayaran ke server Midtrans
 def cek_status(order_id):
     """Mengembalikan (status_transaksi, metode_pembayaran). status None kalau gagal menghubungi."""
     if not SERVER_KEY:

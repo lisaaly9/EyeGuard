@@ -14,7 +14,7 @@ from ui.halaman_pengaturan import HalamanPengaturan
 from ui.halaman_riwayat import HalamanRiwayat
 from ui.halaman_premium import HalamanPremium
 from ui.popup import PopupPeringatan
-from ui.tema import (AMBER, BIRU, BIRU_MUDA, GARIS, HIJAU, KET_FATIGUE, LATAR, MERAH, NAMA_FATIGUE, PESAN_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, tombol_biru, tombol_garis)
+from ui.tema import (AMBER, BIRU, BIRU_MUDA, GARIS, HIJAU, KET_FATIGUE, LATAR, MERAH, NAMA_FATIGUE, PESAN_FATIGUE, TEKS, TEKS_PUDAR, WARNA_FATIGUE, buat_font, buat_kartu, format_durasi, format_waktu, susun_grid, tombol_biru, tombol_garis)
 from ui.tray import Tray
 
 ctk.set_appearance_mode("light")
@@ -31,7 +31,7 @@ class Dashboard(ctk.CTk):
         self.pengguna = None
         self.title("EyeGuard")
         self.geometry("1180x820")
-        self.minsize(1000, 700)
+        self.minsize(680, 560)
         self.configure(fg_color=LATAR)
         self.after(0, lambda: self.state("zoomed"))
 
@@ -43,6 +43,7 @@ class Dashboard(ctk.CTk):
         self._progres_terakhir = None
         self._kamera_hidup = False
         self._sedang_mulai = False
+        self._mode_sempit = None
         self._job = None
         self.tombol_nav = {}
         self.halaman = {}
@@ -58,6 +59,7 @@ class Dashboard(ctk.CTk):
         self.isi.pack(fill="both", expand=True)
         self._buat_dashboard()
         self._buat_halaman_lain()
+        self.bind("<Configure>", self._atur_responsif)
         self.buka_halaman("Beranda")
 
         self.protocol("WM_DELETE_WINDOW", self.sembunyikan)
@@ -67,17 +69,18 @@ class Dashboard(ctk.CTk):
         self._segarkan()
 
     def _buat_navbar(self):
-        bar = ctk.CTkFrame(self, fg_color="white", corner_radius=0, height=64)
+        bar = ctk.CTkFrame(self, fg_color="white", corner_radius=0, height=58)
         bar.pack(fill="x")
-        ctk.CTkLabel(bar, text="EyeGuard", text_color=TEKS, font=ctk.CTkFont(size=22, weight="bold")).pack(side="left", padx=(24, 28), pady=14)
+        bar.pack_propagate(False)
+        ctk.CTkLabel(bar, text="EyeGuard", text_color=TEKS, font=ctk.CTkFont(size=20, weight="bold")).pack(side="left", padx=(16, 14), pady=12)
         for nama in HALAMAN:
-            tombol = ctk.CTkButton(bar, text=nama, width=96, height=36, corner_radius=18, fg_color="transparent", text_color=TEKS_PUDAR, hover_color=BIRU_MUDA, command=lambda n=nama: self.buka_halaman(n))
+            tombol = ctk.CTkButton(bar, text=nama, width=76, height=34, corner_radius=17, fg_color="transparent", text_color=TEKS_PUDAR, hover_color=BIRU_MUDA, command=lambda n=nama: self.buka_halaman(n))
             tombol.pack(side="left", padx=2)
             self.tombol_nav[nama] = tombol
-        self.btn_akun = ctk.CTkButton(bar, text="Masuk", width=80, height=32, corner_radius=16, fg_color="transparent", text_color=BIRU, hover_color=BIRU_MUDA, command=self._klik_akun)
-        self.btn_akun.pack(side="right", padx=(0, 20))
+        self.btn_akun = ctk.CTkButton(bar, text="Masuk", width=68, height=32, corner_radius=16, fg_color="transparent", text_color=BIRU, hover_color=BIRU_MUDA, command=self._klik_akun)
+        self.btn_akun.pack(side="right", padx=(0, 12))
         self.lbl_akun = ctk.CTkLabel(bar, text="", text_color=TEKS_PUDAR, font=self.f_kecil)
-        self.lbl_akun.pack(side="right", padx=(0, 12))
+        self.lbl_akun.pack(side="right", padx=(0, 8))
         ctk.CTkFrame(self, fg_color=GARIS, corner_radius=0, height=1).pack(fill="x")
 
     def _kartu_status(self, parent, kolom, judul):
@@ -88,7 +91,7 @@ class Dashboard(ctk.CTk):
         nilai.pack(anchor="w", padx=18)
         ket = ctk.CTkLabel(k, text="", font=self.f_kecil, text_color=TEKS_PUDAR)
         ket.pack(anchor="w", padx=18, pady=(0, 14))
-        return nilai, ket
+        return k, nilai, ket
 
     def _buat_beranda(self):
         h = ctk.CTkScrollableFrame(self.isi, fg_color="transparent")
@@ -97,18 +100,18 @@ class Dashboard(ctk.CTk):
         ctk.CTkLabel(h, text="Selamat datang di EyeGuard", font=self.f_judul, text_color=TEKS).pack(anchor="w", padx=24, pady=(24, 4))
         ctk.CTkLabel(h, text="Aplikasi pemantau kondisi mata dan jarak ke layar lewat webcam, "
                              "berjalan di latar belakang seperti VPN.",
-                     font=self.f_kecil, text_color=TEKS_PUDAR, wraplength=700, justify="left").pack(anchor="w", padx=24, pady=(0, 16))
+                     font=self.f_kecil, text_color=TEKS_PUDAR, wraplength=600, justify="left").pack(anchor="w", padx=24, pady=(0, 16))
 
         tombol_biru(h, "Mulai monitoring sekarang", self._mulai_dari_beranda).pack(anchor="w", padx=24, pady=(0, 20))
 
-        baris = ctk.CTkFrame(h, fg_color="transparent")
-        baris.pack(fill="x", padx=18, pady=6)
-        for i in range(4):
-            baris.grid_columnconfigure(i, weight=1, uniform="beranda")
-        self.rb_sesi = self._kartu_ringkasan(baris, 0, "Total sesi")
-        self.rb_waktu = self._kartu_ringkasan(baris, 1, "Total waktu")
-        self.rb_kedip = self._kartu_ringkasan(baris, 2, "Rata-rata kedip")
-        self.rb_dekat = self._kartu_ringkasan(baris, 3, "Kali terlalu dekat")
+        self._baris_beranda = ctk.CTkFrame(h, fg_color="transparent")
+        self._baris_beranda.pack(fill="x", padx=18, pady=6)
+        k1, self.rb_sesi = self._kartu_ringkasan(self._baris_beranda, 0, "Total sesi")
+        k2, self.rb_waktu = self._kartu_ringkasan(self._baris_beranda, 1, "Total waktu")
+        k3, self.rb_kedip = self._kartu_ringkasan(self._baris_beranda, 2, "Rata-rata kedip")
+        k4, self.rb_dekat = self._kartu_ringkasan(self._baris_beranda, 3, "Kali terlalu dekat")
+        self._kartu_beranda = [k1, k2, k3, k4]
+        susun_grid(self._baris_beranda, self._kartu_beranda, 4, "beranda")
 
         ctk.CTkLabel(h, text="Fitur utama", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=24, pady=(24, 8))
         for teks in (
@@ -118,7 +121,7 @@ class Dashboard(ctk.CTk):
             "Indikator fatigue dari pola kedipan",
             "Riwayat dan statistik tiap sesi monitoring",
         ):
-            ctk.CTkLabel(h, text=f"•  {teks}", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=36, pady=2)
+            ctk.CTkLabel(h, text=f"•  {teks}", font=self.f_kecil, text_color=TEKS_PUDAR, wraplength=580, justify="left").pack(anchor="w", padx=36, pady=2)
         ctk.CTkLabel(h, text="EyeGuard · indikator kelelahan mata, bukan diagnosis medis",font=self.f_kecil, text_color=TEKS_PUDAR).pack(pady=(24, 16))
 
     def _kartu_ringkasan(self, parent, kolom, judul):
@@ -127,7 +130,7 @@ class Dashboard(ctk.CTk):
         ctk.CTkLabel(k, text=judul, font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(14, 0))
         nilai = ctk.CTkLabel(k, text="-", font=self.f_besar, text_color=TEKS)
         nilai.pack(anchor="w", padx=18, pady=(0, 14))
-        return nilai
+        return k, nilai
 
     def segarkan_beranda(self):
         if self.pengguna is None:
@@ -164,29 +167,30 @@ class Dashboard(ctk.CTk):
         tombol_garis(atas, "Kalibrasi jarak", self._kalibrasi).pack(side="right", padx=10)
 
         # kartu status
-        baris = ctk.CTkFrame(h, fg_color="transparent")
-        baris.pack(fill="x", padx=18, pady=6)
-        for i in range(4):
-            baris.grid_columnconfigure(i, weight=1, uniform="kartu")
-        self.k_mata, self.k_mata_ket = self._kartu_status(baris, 0, "Status mata")
-        self.k_kedip, self.k_kedip_ket = self._kartu_status(baris, 1, "Kedipan")
-        self.k_jarak, self.k_jarak_ket = self._kartu_status(baris, 2, "Jarak ke layar")
-        self.k_fatigue, self.k_fatigue_ket = self._kartu_status(baris, 3, "Indikator fatigue")
+        self._baris_dash = ctk.CTkFrame(h, fg_color="transparent")
+        self._baris_dash.pack(fill="x", padx=18, pady=6)
+        ks1, self.k_mata, self.k_mata_ket = self._kartu_status(self._baris_dash, 0, "Status mata")
+        ks2, self.k_kedip, self.k_kedip_ket = self._kartu_status(self._baris_dash, 1, "Kedipan")
+        ks3, self.k_jarak, self.k_jarak_ket = self._kartu_status(self._baris_dash, 2, "Jarak ke layar")
+        ks4, self.k_fatigue, self.k_fatigue_ket = self._kartu_status(self._baris_dash, 3, "Indikator fatigue")
+        self._kartu_dash_atas = [ks1, ks2, ks3, ks4]
+        susun_grid(self._baris_dash, self._kartu_dash_atas, 4, "kartu")
 
         # kamera + fatigue
-        tengah = ctk.CTkFrame(h, fg_color="transparent")
-        tengah.pack(fill="x", padx=18, pady=6)
-        tengah.grid_columnconfigure(0, weight=0)
-        tengah.grid_columnconfigure(1, weight=1)
+        self._tengah_dash = ctk.CTkFrame(h, fg_color="transparent")
+        self._tengah_dash.pack(fill="x", padx=18, pady=6)
+        self._tengah_dash.grid_columnconfigure(0, weight=0)
+        self._tengah_dash.grid_columnconfigure(1, weight=1)
 
-        kam = buat_kartu(tengah)
+        kam = buat_kartu(self._tengah_dash)
         kam.grid(row=0, column=0, padx=6, sticky="nsew")
         ctk.CTkLabel(kam, text="Pemantauan langsung", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 8))
         self.label_kamera = ctk.CTkLabel(kam, text="Monitoring belum berjalan", image=self._kosong, text_color="white", width=LEBAR_KAMERA, height=TINGGI_KAMERA, corner_radius=12)
         self.label_kamera.pack(padx=18, pady=(0, 18))
 
-        fat = buat_kartu(tengah)
+        fat = buat_kartu(self._tengah_dash)
         fat.grid(row=0, column=1, padx=6, sticky="nsew")
+        self._kartu_dash_tengah = [kam, fat]
         ctk.CTkLabel(fat, text="Indikator fatigue", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 0))
         self.lbl_fatigue = ctk.CTkLabel(fat, text="-", font=self.f_fatigue, text_color=TEKS)
         self.lbl_fatigue.pack(pady=(30, 6))
@@ -204,13 +208,10 @@ class Dashboard(ctk.CTk):
         self.switch_kunci.pack(side="right")
 
         # grafik, jarak, peringatan
-        bawah = ctk.CTkFrame(h, fg_color="transparent")
-        bawah.pack(fill="x", padx=18, pady=6)
-        bawah.grid_columnconfigure(0, weight=3, uniform="b")
-        bawah.grid_columnconfigure(1, weight=2, uniform="b")
-        bawah.grid_columnconfigure(2, weight=3, uniform="b")
+        self._bawah_dash = ctk.CTkFrame(h, fg_color="transparent")
+        self._bawah_dash.pack(fill="x", padx=18, pady=6)
 
-        g = buat_kartu(bawah)
+        g = buat_kartu(self._bawah_dash)
         g.grid(row=0, column=0, padx=6, sticky="nsew")
         ctk.CTkLabel(g, text="Kedip per menit", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 0))
         ctk.CTkLabel(g, text="60 detik terakhir, garis putus = batas minimum",font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 8))
@@ -218,7 +219,7 @@ class Dashboard(ctk.CTk):
         self.canvas.pack(padx=18, pady=(0, 14))
         self._gambar_grafik()
 
-        j = buat_kartu(bawah)
+        j = buat_kartu(self._bawah_dash)
         j.grid(row=0, column=1, padx=6, sticky="nsew")
         ctk.CTkLabel(j, text="Jarak ke layar", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 8))
         self.lbl_jarak = ctk.CTkLabel(j, text="-", font=self.f_besar, text_color=TEKS)
@@ -231,12 +232,37 @@ class Dashboard(ctk.CTk):
         self.lbl_sisa = ctk.CTkLabel(j, text="", font=self.f_kecil, text_color=AMBER)
         self.lbl_sisa.pack(pady=(10, 14))
 
-        p = buat_kartu(bawah)
+        p = buat_kartu(self._bawah_dash)
         p.grid(row=0, column=2, padx=6, sticky="nsew")
         ctk.CTkLabel(p, text="Peringatan terbaru", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 8))
         self.lbl_peringatan = ctk.CTkLabel(p, text="Belum ada peringatan.", font=self.f_kecil,text_color=TEKS, justify="left", anchor="w",wraplength=260)
         self.lbl_peringatan.pack(anchor="w", padx=18, pady=(0, 14))
+        self._kartu_dash_bawah = [g, j, p]
+        susun_grid(self._bawah_dash, self._kartu_dash_bawah, 3, "b")
         ctk.CTkLabel(h, text="EyeGuard · indikator kelelahan mata, bukan diagnosis medis",font=self.f_kecil, text_color=TEKS_PUDAR).pack(pady=(10, 16))
+
+    def _atur_responsif(self, event=None):
+        """Ubah susunan grid Beranda & Dashboard otomatis saat Full Screen vs Split Screen."""
+        if event is not None and event.widget is not self:
+            return
+        lebar = self.winfo_width()
+        if lebar < 200:
+            return
+        sempit = lebar < 900
+        if sempit == self._mode_sempit:
+            return
+        self._mode_sempit = sempit
+        susun_grid(self._baris_beranda, self._kartu_beranda, 2 if sempit else 4, "beranda")
+        susun_grid(self._baris_dash, self._kartu_dash_atas, 2 if sempit else 4, "kartu")
+        susun_grid(self._bawah_dash, self._kartu_dash_bawah, 1 if sempit else 3, "b")
+        # baris tengah: kamera + fatigue
+        if sempit:
+            susun_grid(self._tengah_dash, self._kartu_dash_tengah, 1, "tengah")
+        else:
+            self._tengah_dash.grid_columnconfigure(0, weight=0, uniform="")
+            self._tengah_dash.grid_columnconfigure(1, weight=1, uniform="")
+            self._kartu_dash_tengah[0].grid(row=0, column=0, padx=6, pady=6, sticky="nsew")
+            self._kartu_dash_tengah[1].grid(row=0, column=1, padx=6, pady=6, sticky="nsew")
 
     def _buat_halaman_lain(self):
         self._buat_beranda()

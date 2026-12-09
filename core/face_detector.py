@@ -9,8 +9,8 @@ class FaceDetector:
         self.mesh = mp.solutions.face_mesh.FaceMesh(
             max_num_faces=1,
             refine_landmarks=True,
-            min_detection_confidence=0.5,
-            min_tracking_confidence=0.5,
+            min_detection_confidence=0.7,
+            min_tracking_confidence=0.7,
         )
 
     def deteksi(self, frame):
@@ -21,8 +21,14 @@ class FaceDetector:
             return None
 
         tinggi, lebar = frame.shape[:2]
-        titik = hasil.multi_face_landmarks[0].landmark
-        return [(int(p.x * lebar), int(p.y * tinggi)) for p in titik]
+        titik = [(int(p.x * lebar), int(p.y * tinggi)) for p in hasil.multi_face_landmarks[0].landmark]
+
+        # Tolak deteksi palsu (misal 2 lensa kamera HP vertikal): mata manusia harus sejajar horizontal
+        dx = abs(titik[263][0] - titik[33][0])
+        dy = abs(titik[263][1] - titik[33][1])
+        if dx < 25 or dx < dy * 1.2:
+            return None
+        return titik
 
     def tutup(self):
         self.mesh.close()
