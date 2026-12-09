@@ -1,7 +1,7 @@
 NOMOR_KAMERA = 0        
 
 # mata dan kedip
-AMBANG_EAR = 0.21      
+AMBANG_EAR = 0.17      
 FRAME_MIN_KEDIP = 2       
 FRAME_MAX_KEDIP = 10        
 

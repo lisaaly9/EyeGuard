@@ -224,7 +224,7 @@ class Monitor:
         if status == "Mengantuk":
             if self._mulai_mengantuk is None:
                 self._mulai_mengantuk = time.time()
-            elif time.time() - self._mulai_mengantuk >= 10.0:
+            elif time.time() - self._mulai_mengantuk >= 15.0:
                 sound_alert.putar_mengantuk()
         else:
             self._mulai_mengantuk = None

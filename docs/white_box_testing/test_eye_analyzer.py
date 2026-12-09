@@ -60,7 +60,7 @@ def test_kedip_terhitung_saat_buka():
     ea = EyeAnalyzer()
     # Gunakan EAR 0.20 (tertutup) dan 0.30 (terbuka) agar delta <= 0.18
     # sehingga smoothing tidak mengubah hasil dan urutan mudah diverifikasi.
-    tertutup = buat_titik(0.20)
+    tertutup = buat_titik(0.15)
     terbuka = buat_titik(0.30)
 
     ea.analisis(terbuka, MATA_KIRI, MATA_KANAN)  # inisialisasi ear_lalu
@@ -79,7 +79,7 @@ def test_kedip_terhitung_saat_buka():
 def test_kedip_tidak_terhitung_terlalu_pendek():
     ea = EyeAnalyzer()
     # Delta EAR kecil (0.10) agar smoothing tidak membuat frame tertutup ekstra.
-    tertutup = buat_titik(0.20)
+    tertutup = buat_titik(0.15)
     terbuka = buat_titik(0.30)
 
     ea.analisis(terbuka, MATA_KIRI, MATA_KANAN)  # inisialisasi ear_lalu
@@ -94,7 +94,7 @@ def test_kedip_tidak_terhitung_terlalu_pendek():
 
 def test_kedip_tidak_terhitung_terlalu_panjang():
     ea = EyeAnalyzer()
-    tertutup = buat_titik(0.20)
+    tertutup = buat_titik(0.15)
     terbuka = buat_titik(0.30)
 
     ea.analisis(terbuka, MATA_KIRI, MATA_KANAN)  # inisialisasi ear_lalu
@@ -138,15 +138,15 @@ def test_smoothing_dapat_memperpanjang_frame_tertutup():
     dihaluskan. Nilai ear_min hasil smoothing bisa masih di bawah AMBANG_EAR,
     sehingga mata masih dianggap tertutup satu frame tambahan."""
     ea = EyeAnalyzer()
-    tertutup = buat_titik(0.10)
-    terbuka = buat_titik(0.30)
+    tertutup = buat_titik(0.05)
+    terbuka = buat_titik(0.27)
 
-    ea.analisis(tertutup, MATA_KIRI, MATA_KANAN)  # frame 1: tertutup, _ear_lalu=0.10
+    ea.analisis(tertutup, MATA_KIRI, MATA_KANAN)  # frame 1: tertutup, _ear_lalu=0.05
     assert ea.tertutup is True
     assert ea.frame_tertutup == 1
 
-    ea.analisis(terbuka, MATA_KIRI, MATA_KANAN)   # delta 0.20>0.18, smoothing aktif
-    # ear_baru=(0.30+0.10)/2=0.20, ear_min=min(0.30,0.20)=0.20 -> masih < 0.21
+    ea.analisis(terbuka, MATA_KIRI, MATA_KANAN)   # delta 0.22>0.18, smoothing aktif
+    # ear_baru=(0.27+0.05)/2=0.16, ear_min=min(0.27,0.16)=0.16 -> masih < 0.17
     assert ea.tertutup is True
     assert ea.frame_tertutup == 2
     assert ea.jumlah_kedip == 0
