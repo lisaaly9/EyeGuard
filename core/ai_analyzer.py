@@ -1,4 +1,3 @@
-"""Analisis riwayat monitoring dengan AI (Google Gemini API + cadangan analisis lokal)."""
 import os
 import requests
 
@@ -47,7 +46,6 @@ def hitung_skor(ringkasan, riwayat):
 
 # analisis lokal (dipakai kalau offline atau API limit)
 def _analisis_lokal(ringkasan, riwayat, skor, label):
-    """Cadangan analisis otomatis lokal jika tidak ada internet / API key Gemini."""
     rata_kedip = ringkasan.get("rata_kedip", 0)
     total_dekat = ringkasan.get("total_dekat", 0)
     sesi_lelah = sum(1 for s in riwayat if s.get("status_fatigue") in ("Lelah", "Mengantuk"))
@@ -75,7 +73,6 @@ def _analisis_lokal(ringkasan, riwayat, skor, label):
 
 # analisis riwayat lewat Gemini AI
 def analisis_riwayat(ringkasan, riwayat):
-    """Mengembalikan (sumber, teks_hasil). sumber: 'Gemini AI' atau 'Analisis Lokal'."""
     if not riwayat:
         return "Info", "Belum ada sesi monitoring untuk dianalisis. Lakukan minimal 1 sesi dulu ya."
 

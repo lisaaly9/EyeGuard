@@ -1,4 +1,3 @@
-"""Halaman Premium: status akses, kuota sesi gratis, beli paket, pembayaran via Midtrans."""
 import threading
 import uuid
 
@@ -56,6 +55,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         self.wadah_paket.bind("<Configure>", self._atur_responsif)
         self.kartu_riwayat = self._kartu()
 
+    # muat ulang status akses, kartu paket, & riwayat pembayaran
     def segarkan(self):
         for k in (self.kartu_status, self.wadah_paket, self.kartu_riwayat):
             for w in k.winfo_children():
@@ -77,6 +77,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         self._isi_paket(premium_aktif=info["premium_aktif"], sudah_login=True)
         self._isi_riwayat()
 
+    # tampilkan sisa kuota gratis atau masa berlaku premium
     def _isi_status(self, info):
         k = self.kartu_status
         ctk.CTkLabel(k, text="Status akses", font=self.f_tebal, text_color=TEKS
@@ -102,8 +103,8 @@ class HalamanPremium(ctk.CTkScrollableFrame):
             ctk.CTkLabel(k, text=teks, font=self.f_kecil, text_color=TEKS_PUDAR
                          ).pack(anchor="w", padx=18, pady=(0, 14))
 
+    # pindahkan sorotan border biru ke kartu paket yang diklik
     def _pilih_kartu(self, judul_dipilih):
-        """Pindahkan garis biru & judul biru ke kartu paket yang diklik user."""
         self._paket_dipilih = judul_dipilih
         for judul, (kartu, lbl_judul, btn, bisa_biru) in self._kartu_paket.items():
             aktif = (judul == judul_dipilih)
@@ -115,8 +116,8 @@ class HalamanPremium(ctk.CTkScrollableFrame):
                 else:
                     btn.configure(fg_color="white", text_color=BIRU, border_width=1, border_color=BIRU)
 
+    # atur layout 3 kolom (full screen) atau 1 kolom (split screen)
     def _atur_responsif(self, event=None):
-        """Susun kartu 3 kolom saat full screen, atau 1 kolom saat split screen (< 860px)."""
         if not self._daftar_kartu:
             return
         lebar = event.width if event is not None else self.wadah_paket.winfo_width()
@@ -138,6 +139,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         for lbl in self._label_fitur:
             lbl.configure(wraplength=wrap)
 
+    # buat 3 kartu paket (Gratis, 1 Minggu, 1 Bulan)
     def _isi_paket(self, premium_aktif=False, sudah_login=True):
         wadah = self.wadah_paket
         self._kartu_paket = {}
@@ -253,6 +255,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         self._pilih_kartu(getattr(self, "_paket_dipilih", "1 Bulan"))
         self.after(20, self._atur_responsif)
 
+    # daftar transaksi pembayaran yang berhasil
     def _isi_riwayat(self):
         k = self.kartu_riwayat
         ctk.CTkLabel(k, text="Riwayat pembayaran", font=self.f_tebal, text_color=TEKS
@@ -272,6 +275,7 @@ class HalamanPremium(ctk.CTkScrollableFrame):
         ctk.CTkLabel(k, text="", font=self.f_kecil).pack(pady=4)
 
 
+# dialog popup pembayaran Midtrans Snap (buat transaksi + cek status otomatis)
 class PembayaranDialog(ctk.CTkToplevel):
     def __init__(self, halaman, paket):
         super().__init__(halaman)
@@ -313,6 +317,7 @@ class PembayaranDialog(ctk.CTkToplevel):
         ctk.CTkLabel(self.isi, text=f"Rp {self.paket['harga']:,}".replace(",", "."),
                      font=self.halaman.f_besar, text_color=BIRU).pack(pady=(0, 16))
 
+    # buat order pending di database & minta link pembayaran ke Midtrans
     def _mulai(self):
         self._bersihkan()
         self._header_harga()
@@ -364,6 +369,7 @@ class PembayaranDialog(ctk.CTkToplevel):
         tombol_biru(self.isi, "Cek status sekarang", self._cek_sekali).pack(fill="x", pady=(0, 8))
         tombol_garis(self.isi, "Batalkan", self._tutup).pack(fill="x")
 
+    # cek status pembayaran di thread terpisah (polling tiap 4 detik)
     def _cek_async(self, lanjut_poll=False):
         if not self._aktif or self._sedang_cek:
             return
@@ -391,6 +397,7 @@ class PembayaranDialog(ctk.CTkToplevel):
     def _poll(self):
         self._cek_async(lanjut_poll=True)
 
+    # proses hasil status dari Midtrans (settlement/capture -> aktifkan premium)
     def _proses_status(self, status, metode):
         if status in ("settlement", "capture"):
             database.tandai_pembayaran(self.order_id, "berhasil", metode or "-")

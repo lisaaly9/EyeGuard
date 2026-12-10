@@ -8,6 +8,7 @@ import customtkinter as ctk
 import cv2
 from PIL import Image
 import config
+from core import sound_alert
 from data import database
 from ui.panel_login import PanelLogin
 from ui.halaman_pengaturan import HalamanPengaturan
@@ -196,9 +197,19 @@ class Dashboard(ctk.CTk):
         self.lbl_fatigue.pack(pady=(30, 6))
         self.lbl_pesan = ctk.CTkLabel(fat, text="", font=self.f_kecil, text_color=TEKS_PUDAR,wraplength=300, justify="center")
         self.lbl_pesan.pack(padx=18)
-        ctk.CTkFrame(fat, fg_color=GARIS, height=1).pack(fill="x", padx=18, pady=(26, 12), side="bottom")
+        ctk.CTkFrame(fat, fg_color=GARIS, height=1).pack(fill="x", padx=18, pady=(16, 10), side="bottom")
+        baris_suara = ctk.CTkFrame(fat, fg_color="transparent")
+        baris_suara.pack(fill="x", padx=18, pady=(0, 8), side="bottom")
+        teks_suara = ctk.CTkFrame(baris_suara, fg_color="transparent")
+        teks_suara.pack(side="left")
+        ctk.CTkLabel(teks_suara, text="Suara peringatan", font=self.f_tebal, text_color=TEKS).pack(anchor="w")
+        ctk.CTkLabel(teks_suara, text="Putar suara saat terlalu dekat atau lelah", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w")
+        self.switch_suara = ctk.CTkSwitch(baris_suara, text="", width=46, progress_color=BIRU, command=self._ubah_suara)
+        self.switch_suara.select()     # awalnya menyala, bisa dimatikan agar hanya popup
+        self.switch_suara.pack(side="right")
+
         baris_kunci = ctk.CTkFrame(fat, fg_color="transparent")
-        baris_kunci.pack(fill="x", padx=18, pady=(0, 6), side="bottom")
+        baris_kunci.pack(fill="x", padx=18, pady=(0, 8), side="bottom")
         teks_kunci = ctk.CTkFrame(baris_kunci, fg_color="transparent")
         teks_kunci.pack(side="left")
         ctk.CTkLabel(teks_kunci, text="Kunci layar otomatis", font=self.f_tebal,text_color=TEKS).pack(anchor="w")
@@ -394,6 +405,9 @@ class Dashboard(ctk.CTk):
         aktif = bool(self.switch_kunci.get())
         if aktif != self.monitor.kunci.aktif:
             self.monitor.ubah_kunci()
+
+    def _ubah_suara(self):
+        sound_alert.set_aktif(bool(self.switch_suara.get()))
 
     def _tampil_pesan(self, teks, warna=MERAH):
         self._pesan_sampai = time.time() + 4

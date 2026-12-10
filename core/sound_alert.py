@@ -6,9 +6,15 @@ import time
 
 COOLDOWN_DEKAT = 3.0
 COOLDOWN_MENGANTUK = 8.0
+aktif = True
 _terakhir_putar = {"dekat": 0.0, "mengantuk": 0.0}
 _sedang_putar = False
 _gembok = threading.Lock()
+
+
+def set_aktif(status):
+    global aktif
+    aktif = bool(status)
 
 
 # cari lokasi file audio di folder assets
@@ -48,6 +54,8 @@ def _putar_mp3(path):
 # putar suara di thread terpisah (dicegah supaya tidak bertumpuk)
 def _putar(kunci, nama_file, cooldown):
     global _sedang_putar
+    if not aktif:
+        return False
     sekarang = time.time()
     with _gembok:
         if _sedang_putar or (sekarang - _terakhir_putar[kunci] < cooldown):
