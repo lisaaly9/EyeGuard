@@ -98,8 +98,8 @@ class Dashboard(ctk.CTk):
         self.halaman["Beranda"] = h
 
         ctk.CTkLabel(h, text="Selamat datang di EyeGuard", font=self.f_judul, text_color=TEKS).pack(anchor="w", padx=24, pady=(24, 4))
-        ctk.CTkLabel(h, text="Aplikasi pemantau kondisi mata dan jarak ke layar lewat webcam, "
-                             "berjalan di latar belakang seperti VPN.",
+        ctk.CTkLabel(h, text="Pantau kondisi mata, frekuensi kedipan, dan jarak pandangmu terhadap layar secara real-time "
+                             "untuk menjaga kenyamanan mata selama beraktivitas di depan komputer.",
                      font=self.f_kecil, text_color=TEKS_PUDAR, wraplength=600, justify="left").pack(anchor="w", padx=24, pady=(0, 16))
 
         tombol_biru(h, "Mulai monitoring sekarang", self._mulai_dari_beranda).pack(anchor="w", padx=24, pady=(0, 20))

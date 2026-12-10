@@ -86,7 +86,7 @@ class HalamanRiwayat(ctk.CTkScrollableFrame):
         g = buat_kartu(self)
         g.pack(fill="x", padx=24, pady=8)
         ctk.CTkLabel(g, text="Kedip per menit tiap sesi", font=self.f_tebal, text_color=TEKS).pack(anchor="w", padx=18, pady=(14, 0))
-        ctk.CTkLabel(g, text="10 sesi terakhir  ·  Biru = normal, Merah lembut = di bawah batas minimum", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 8))
+        ctk.CTkLabel(g, text="10 sesi terakhir  ·  Biru = normal, Merah = di bawah batas minimum", font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w", padx=18, pady=(0, 8))
         self.canvas = tk.Canvas(g, width=LEBAR_GRAFIK, height=TINGGI_GRAFIK, bg="#F8FAFC", highlightthickness=1, highlightbackground="#E2E8F0")
         self.canvas.pack(fill="x", padx=18, pady=(0, 14))
         self.canvas.bind("<Configure>", lambda e: self._gambar_grafik(self._sesi_terakhir))

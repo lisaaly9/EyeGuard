@@ -234,8 +234,9 @@ class Monitor:
             self.jumlah_dikunci += 1
             self._catat("Layar dikunci karena terlalu dekat")
 
+        warna_titik = (60, 60, 255) if (self.analisis.tertutup or dekat) else (255, 210, 40)
         for nomor in MATA_KIRI + MATA_KANAN:
-            cv2.circle(frame, titik[nomor], 2, (0, 255, 0), -1)
+            cv2.circle(frame, titik[nomor], 2, warna_titik, -1)
 
         with self._gembok:
             self._data.update({

@@ -3,16 +3,16 @@ from data import database
 from ui.tema import (BIRU, BIRU_GELAP, HIJAU, MERAH, TEKS, TEKS_PUDAR, buat_font, buat_kartu, tombol_biru, tombol_garis)
 
 PENGATURAN = [
-    ("AMBANG_EAR", "Ambang EAR",
-     "Di bawah angka ini mata dianggap tertutup", 0.01, "{:.2f}"),
-    ("RASIO_TERLALU_DEKAT", "Rasio terlalu dekat",
-     "Wajah sebesar ini dibanding patokan kalibrasi dianggap terlalu dekat", 0.05, "{:.2f}x"),
-    ("DURASI_KUNCI_DETIK", "Durasi sebelum kunci layar",
-     "Lama terlalu dekat sebelum layar Windows dikunci", 1, "{:.0f} dtk"),
-    ("KEDIP_MIN_PER_MENIT", "Kedip minimum per menit",
-     "Di bawah angka ini mata dianggap lelah", 1, "{:.0f} per menit"),
-    ("DURASI_MENGANTUK", "Durasi mata tertutup",
-     "Mata tertutup lebih lama dari ini dianggap mengantuk", 0.1, "{:.1f} dtk"),
+    ("AMBANG_EAR", "Sensitivitas Deteksi Mata Tertutup (Ambang EAR)",
+     "Mengatur seberapa sensitif deteksi kedipan. Geser lebih kecil (mis. 0.12-0.15) jika mata sipit/kecil sering terbaca tertutup saat terbuka.", 0.01, "{:.2f}"),
+    ("RASIO_TERLALU_DEKAT", "Batas Jarak Terlalu Dekat",
+     "Mengatur batas jarak wajah ke layar dibanding posisi duduk ideal saat kalibrasi. Makin kecil angkanya, peringatan makin cepat muncul.", 0.05, "{:.2f}x"),
+    ("DURASI_KUNCI_DETIK", "Waktu Tunggu Sebelum Kunci Layar",
+     "Lama wajah berada terlalu dekat dengan layar sebelum sistem otomatis mengunci layar Windows (jika fitur Kunci Layar aktif).", 1, "{:.0f} dtk"),
+    ("KEDIP_MIN_PER_MENIT", "Batas Minimum Kedipan per Menit",
+     "Jumlah kedipan ideal minimal dalam 1 menit. Jika kedipanmu lebih sedikit dari angka ini, mata dianggap mulai lelah/kering.", 1, "{:.0f} per menit"),
+    ("DURASI_MENGANTUK", "Durasi Mata Terpejam (Indikasi Lelah)",
+     "Lama mata terpejam terus-menerus sebelum sistem menandai kondisi mata lelah/mengantuk (suara peringatan berbunyi setelah 15 detik).", 0.1, "{:.1f} dtk"),
 ]
 
 class HalamanPengaturan(ctk.CTkScrollableFrame):
@@ -52,7 +52,7 @@ class HalamanPengaturan(ctk.CTkScrollableFrame):
             nilai = ctk.CTkLabel(atas, text="", font=self.f_tebal, text_color=BIRU)
             nilai.pack(side="right")
             self.nilai_label[nama] = nilai
-            ctk.CTkLabel(baris, text=ket, font=self.f_kecil, text_color=TEKS_PUDAR).pack(anchor="w")
+            ctk.CTkLabel(baris, text=ket, font=self.f_kecil, text_color=TEKS_PUDAR, wraplength=600, justify="left").pack(anchor="w")
             jumlah_langkah = max(1, round((maksimum - minimum) / langkah))
             s = ctk.CTkSlider(baris, from_=minimum, to=maksimum, number_of_steps=jumlah_langkah, progress_color=BIRU, button_color=BIRU, button_hover_color=BIRU_GELAP, command=lambda v, n=nama: self._geser(n, v))
             s.pack(fill="x", pady=(6, 0))
