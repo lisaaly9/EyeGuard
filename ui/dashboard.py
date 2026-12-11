@@ -67,6 +67,9 @@ class Dashboard(ctk.CTk):
         self.tray = Tray(self.antrian.put)
         self.tray.mulai()
         self.panel_login = PanelLogin(self)
+        pengguna_tersimpan = database.ambil_sesi_login()
+        if pengguna_tersimpan is not None:
+            self._login_berhasil(pengguna_tersimpan, None)
         self._segarkan()
 
     def _buat_navbar(self):
@@ -312,6 +315,7 @@ class Dashboard(ctk.CTk):
 
     def _login_berhasil(self, pengguna, lanjut):
         self.pengguna = pengguna
+        database.simpan_sesi_login(pengguna["id"])
         self._segarkan_status_premium()
         self.segarkan_beranda()
         self.halaman["Riwayat"].segarkan()
@@ -345,6 +349,7 @@ class Dashboard(ctk.CTk):
             self.riwayat_kedip.clear()
             self._gambar_grafik()
         self.pengguna = None
+        database.hapus_sesi_login()
         self._perbarui_navbar_akun()
         self.halaman["Premium"].segarkan()
         self.halaman["Riwayat"].segarkan()

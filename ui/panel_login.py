@@ -53,6 +53,11 @@ class PanelLogin(ctk.CTkFrame):
             text_color=BIRU, hover_color="white", height=26, command=self._kirim_otp_async,
         )
 
+        self.btn_ubah_email = ctk.CTkButton(
+            kartu, text="Ubah email", fg_color="transparent",
+            text_color=TEKS_PUDAR, hover_color="white", height=24, command=self._ubah_email,
+        )
+
         self.btn_ganti = ctk.CTkButton(
             kartu, text="Belum punya akun? Daftar", fg_color="transparent",
             text_color=BIRU, hover_color="white", command=self._ganti_mode,
@@ -85,10 +90,21 @@ class PanelLogin(ctk.CTkFrame):
         self._sedang_kirim = False
         self.entri_otp.pack_forget()
         self.btn_ulang_otp.pack_forget()
+        self.btn_ubah_email.pack_forget()
         self.entri_otp.delete(0, "end")
         for entri in (self.entri_nama, self.entri_email, self.entri_password):
             entri.configure(state="normal")
         self.btn_aksi.configure(state="normal")
+        self.btn_ubah_email.configure(state="normal")
+
+    def _ubah_email(self):
+        if self._sedang_kirim:
+            return
+        otp_service.reset_otp(self.entri_email.get())
+        self._reset_tahap_otp()
+        self.btn_aksi.configure(text="Kirim Kode OTP")
+        self.lbl_pesan.configure(text="", text_color=MERAH)
+        self.entri_email.focus_set()
 
     def _ganti_mode(self):
         self._reset_tahap_otp()
@@ -125,6 +141,7 @@ class PanelLogin(ctk.CTkFrame):
         self._sedang_kirim = True
         self.btn_aksi.configure(state="disabled", text="Mengirim OTP...")
         self.btn_ulang_otp.configure(state="disabled")
+        self.btn_ubah_email.configure(state="disabled")
         self.lbl_pesan.configure(text="Mengirim kode OTP ke emailmu...", text_color=BIRU)
 
         def _proses():
@@ -136,6 +153,7 @@ class PanelLogin(ctk.CTkFrame):
     def _selesai_kirim_otp(self, berhasil, info):
         self._sedang_kirim = False
         self.btn_ulang_otp.configure(state="normal")
+        self.btn_ubah_email.configure(state="normal")
         if not berhasil:
             self.btn_aksi.configure(
                 state="normal",
@@ -148,7 +166,8 @@ class PanelLogin(ctk.CTkFrame):
         for entri in (self.entri_nama, self.entri_email, self.entri_password):
             entri.configure(state="disabled")
         self.entri_otp.pack(padx=24, pady=5, after=self.entri_password)
-        self.btn_ulang_otp.pack(pady=(0, 4), before=self.btn_ganti)
+        self.btn_ulang_otp.pack(pady=(0, 2), before=self.btn_ganti)
+        self.btn_ubah_email.pack(pady=(0, 4), before=self.btn_ganti)
         self.btn_aksi.configure(state="normal", text="Verifikasi & Daftar")
         self.lbl_pesan.configure(text=info, text_color=HIJAU)
         self.entri_otp.focus_set()

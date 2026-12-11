@@ -244,6 +244,42 @@ def login_pengguna(email, password):
         return False, "Email atau password salah.", None
     return True, "", dict(baris)
 
+
+# auto-login (simpan sesi akun terakhir di perangkat ini)
+def _path_sesi():
+    return os.path.join(os.path.dirname(PATH_DB), "sesi_login.txt")
+
+
+def simpan_sesi_login(pengguna_id):
+    try:
+        with open(_path_sesi(), "w", encoding="utf-8") as f:
+            f.write(str(int(pengguna_id)))
+    except Exception:
+        pass
+
+
+def hapus_sesi_login():
+    try:
+        path = _path_sesi()
+        if os.path.exists(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+def ambil_sesi_login():
+    try:
+        path = _path_sesi()
+        if not os.path.exists(path):
+            return None
+        with open(path, "r", encoding="utf-8") as f:
+            uid = int(f.read().strip())
+        with _db() as k:
+            baris = k.execute("SELECT * FROM tbl_pengguna WHERE id = ?", (uid,)).fetchone()
+        return dict(baris) if baris is not None else None
+    except Exception:
+        return None
+
 # --- akses premium ---
 KUOTA_SESI_GRATIS = 5
 

@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 data/eyeguard.db
+data/sesi_login.txt
 .vscode/
 *.zip
 .env
